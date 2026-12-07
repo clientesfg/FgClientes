@@ -4123,14 +4123,14 @@
                     loteNum++;
                     if (titulo) titulo.textContent = `Sincronizando Google Drive — Lote #${loteNum}...`;
                     const sep = scriptEndpoint.includes('?') ? '&' : '?';
-                    const url = `${scriptEndpoint}${sep}action=syncDriveBatch&maxMs=22000&maxFiles=120${resetFlag ? '&reset=1' : ''}`;
+                    const url = `${scriptEndpoint}${sep}action=syncDriveBatch&maxMs=18000&maxFiles=60${resetFlag ? '&reset=1' : ''}`;
                     resetFlag = false;
 
                     const controller = new AbortController();
-                    const timerId = setTimeout(() => controller.abort(), 55000);
+                    const timerId = setTimeout(() => controller.abort(), 120000);
                     let resp;
                     try {
-                        resp = await fetch(url, { signal: controller.signal });
+                        resp = await fetch(url, { signal: controller.signal, redirect: 'follow' });
                     } finally {
                         clearTimeout(timerId);
                     }
@@ -4156,8 +4156,8 @@
                         detalle.textContent = `Carpeta: ${res.carpetaActual || 'Drive'} • Total en Sheets: ${res.totalEnHoja || 0} • +${totalNuevasFact} nuevas • +${totalPdfs} PDFs • +${totalNuevosCli} clientes • ${res.carpetasPendientes || 0} en cola`;
                     }
 
-                    // Refrescar pantalla en vivo tras el primer lote y cada 3 lotes para ir viendo los datos de inmediato
-                    if (loteNum === 1 || loteNum % 3 === 0) {
+                    // Refrescar pantalla en vivo por delta cada 5 lotes para no competir con el bloqueo del servidor
+                    if (loteNum % 5 === 0) {
                         cargarDatosDesdeGoogleSheets(true);
                     }
 
