@@ -199,6 +199,25 @@
                     </button>
                 </div>
 
+                <!-- BANNER INTERACTIVO DE CARGA DE DATOS DESDE GOOGLE SHEETS -->
+                <div id="bannerCargaDatosSheets" class="hidden bg-slate-900/95 border border-emerald-500/40 rounded-2xl p-3.5 shadow-xl space-y-2 transition-all">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-7 h-7 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+                                <i id="iconCargaDatosSheets" class="fa-solid fa-spinner fa-spin text-xs"></i>
+                            </span>
+                            <div class="min-w-0">
+                                <h4 id="tituloCargaDatosSheets" class="text-xs font-bold text-emerald-300 truncate">Cargando base de datos desde Google Sheets...</h4>
+                                <p id="detalleCargaDatosSheets" class="text-[11px] text-slate-400 truncate">Conectando con el servidor...</p>
+                            </div>
+                        </div>
+                        <span id="pctCargaDatosSheets" class="text-xs font-mono font-black text-emerald-400 shrink-0">15%</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="barraCargaDatosSheets" class="h-full bg-gradient-to-r from-emerald-400 via-cyan-400 to-blue-500 transition-all duration-300" style="width: 15%"></div>
+                    </div>
+                </div>
+
                 <!-- BANNER EN VIVO DE SINCRONIZACIÓN AUTOMÁTICA DE GOOGLE DRIVE -->
                 <div id="bannerSyncDriveProgreso" class="hidden bg-slate-900/95 border border-cyan-500/40 rounded-2xl p-4 shadow-xl space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -3689,20 +3708,62 @@
             }
         }
 
+        function actualizarBarraCargaSheets(visible, pct = 0, titulo = '', detalle = '') {
+            const b = document.getElementById('bannerCargaDatosSheets');
+            if (!b) return;
+            if (!visible) {
+                b.classList.add('hidden');
+                return;
+            }
+            b.classList.remove('hidden');
+            const bar = document.getElementById('barraCargaDatosSheets');
+            const pEl = document.getElementById('pctCargaDatosSheets');
+            const tEl = document.getElementById('tituloCargaDatosSheets');
+            const dEl = document.getElementById('detalleCargaDatosSheets');
+            const ic = document.getElementById('iconCargaDatosSheets');
+            if (bar) bar.style.width = Math.max(5, Math.min(100, pct)) + '%';
+            if (pEl) pEl.textContent = Math.max(0, Math.min(100, pct)) + '%';
+            if (tEl && titulo) tEl.textContent = titulo;
+            if (dEl && detalle) dEl.textContent = detalle;
+            if (ic) {
+                ic.className = pct >= 100
+                    ? 'fa-solid fa-circle-check text-xs text-emerald-400'
+                    : 'fa-solid fa-spinner fa-spin text-xs';
+            }
+        }
+
         function actualizarTodoAdmin() {
-            try { if (typeof actualizarModuloClientesCompleto === 'function') actualizarModuloClientesCompleto(); } catch (eC) { console.error('Error en Clientes:', eC); }
-            try { if (typeof renderPestanaProductos === 'function') renderPestanaProductos(); } catch (eP) { console.error('Error en Productos:', eP); }
-            try { if (typeof renderModuloFacturasCcf === 'function') renderModuloFacturasCcf(); } catch (eF) { console.error('Error en Facturas:', eF); }
+            const bFact = document.getElementById('badgeContadorFacturasCcf');
+            if (bFact) bFact.textContent = registrosGlobales.length;
+            const bCli = document.getElementById('badgeContadorClientes');
+            if (bCli && Array.isArray(catalogoClientes)) bCli.textContent = catalogoClientes.length;
+
+            // Renderizar SOLO la pestaña visible actualmente (evita congelar el navegador renderizando las 3 a la vez)
+            const tabActiva = pestanaAdminActivaActual || 'clientes';
+            requestAnimationFrame(() => {
+                if (tabActiva === 'clientes') {
+                    try { if (typeof actualizarModuloClientesCompleto === 'function') actualizarModuloClientesCompleto(); } catch (eC) { console.error('Error en Clientes:', eC); }
+                } else if (tabActiva === 'productos') {
+                    try { if (typeof renderPestanaProductos === 'function') renderPestanaProductos(); } catch (eP) { console.error('Error en Productos:', eP); }
+                } else if (tabActiva === 'facturas') {
+                    try { if (typeof renderModuloFacturasCcf === 'function') renderModuloFacturasCcf(); } catch (eF) { console.error('Error en Facturas:', eF); }
+                }
+            });
         }
 
         // ==========================================
-        // CARGA DE DATOS DESDE GOOGLE SHEETS (OPTIMIZADO)
+        // CARGA DE DATOS DESDE GOOGLE SHEETS (ULTRA OPTIMIZADO SIN TRABAR)
         // ==========================================
+        let cargandoDatosSheetsEnCurso = false;
+
         async function cargarDatosDesdeGoogleSheets(silent = false) {
             verificarBannerConfig();
-            if (!scriptEndpoint) return;
-            if (!silent && document.getElementById('loginScreen').classList.contains('hidden')) {
-                showToast('Sincronizando', 'Consultando base de datos en Google Sheets...', 'info');
+            if (!scriptEndpoint || cargandoDatosSheetsEnCurso) return;
+            cargandoDatosSheetsEnCurso = true;
+
+            const logueado = document.getElementById('loginScreen')?.classList.contains('hidden');
+            if (!silent && logueado) {
+                actualizarBarraCargaSheets(true, 18, 'Consultando Google Sheets...', 'Descargando facturas, clientes y productos...');
             }
 
             let data = null;
@@ -3710,6 +3771,9 @@
                 const response = await fetch(scriptEndpoint, { redirect: 'follow' });
                 if (!response.ok) {
                     throw new Error(`HTTP ${response.status} al consultar Google Sheets`);
+                }
+                if (!silent && logueado) {
+                    actualizarBarraCargaSheets(true, 55, 'Recibiendo datos...', 'Leyendo respuesta de Google Sheets...');
                 }
                 const rawText = await response.text();
                 try {
@@ -3722,6 +3786,8 @@
                 }
             } catch (errNet) {
                 console.error('Error de red al cargar Google Sheets:', errNet);
+                actualizarBarraCargaSheets(false);
+                cargandoDatosSheetsEnCurso = false;
                 if (!silent) {
                     showToast('Error de Conexión', String(errNet.message || 'No se pudo conectar con Google Sheets. Verifique la URL y permisos de la Web App.'), 'error');
                 }
@@ -3730,11 +3796,18 @@
 
             try {
                 if (data && data.status === 'error') {
+                    actualizarBarraCargaSheets(false);
                     if (!silent) showToast('Error en Google Sheets', String(data.message || 'Error interno en el script.'), 'error');
                     return;
                 }
 
                 if (data && data.status === 'success') {
+                    if (!silent && logueado) {
+                        const nRec = Array.isArray(data.registros) ? data.registros.length : 0;
+                        actualizarBarraCargaSheets(true, 80, `Procesando ${nRec} documentos DTE...`, 'Organizando clientes, productos y facturas en memoria...');
+                        await new Promise(r => setTimeout(r, 16));
+                    }
+
                     if (Array.isArray(data.registros)) {
                         const emisorDefault = {
                             nombre: 'FERROGAR S.A. DE C.V.',
@@ -3751,7 +3824,6 @@
                             const ivaNum = parseFloat(item.totalIva) || 0;
                             const condPago = item.condicionPago || 'Contado';
 
-                            // Reconstruir jsonData ligero en memoria desde el formato ultracompacto item.it (10x más rápido)
                             let jsonObj = item.jsonData || null;
                             if (!jsonObj && Array.isArray(item.it) && item.it.length > 0) {
                                 const esCcfDoc = (tipoDoc === 'CCF');
@@ -3832,26 +3904,26 @@
                             };
                         });
 
-                        // Los JSON y PDFs ya viven en memoria dentro de registrosGlobales (sin saturar localStorage)
-                        try {
-                            if (typeof recalcularMontosTodosJsonVinculados === 'function') {
-                                recalcularMontosTodosJsonVinculados();
-                            }
-                        } catch (eRec) { console.warn('Aviso recalcularMontos:', eRec); }
                         try {
                             if (typeof sincronizarCatalogoClientesDesdeRegistros === 'function') {
-                                sincronizarCatalogoClientesDesdeRegistros();
+                                sincronizarCatalogoClientesDesdeRegistros(true);
                             }
                         } catch (eSyncCli) { console.warn('Aviso sincronizarCatalogoClientes:', eSyncCli); }
                     }
 
-                    // Importar CLIENTES desde hoja CLIENTES
+                    // Importar CLIENTES desde hoja CLIENTES en O(N) con Map (sin findIndex O(N²))
                     if (Array.isArray(data.clientes) && data.clientes.length > 0) {
-                        let eliminados = [];
+                        const eliminadosSet = new Set();
                         try {
                             const raw = localStorage.getItem('logiflow_clientes_eliminados_v1');
-                            if (raw) eliminados = JSON.parse(raw);
+                            if (raw) (JSON.parse(raw) || []).forEach(k => eliminadosSet.add(k));
                         } catch (e) {}
+
+                        const mapaCli = new Map();
+                        catalogoClientes.forEach(c => {
+                            const k = normalizarTextoClave(c.nombre);
+                            if (k && !mapaCli.has(k)) mapaCli.set(k, c);
+                        });
 
                         data.clientes.forEach(c => {
                             if (!c || !c.nombre) return;
@@ -3863,29 +3935,22 @@
                             const nrc = String(c.nrc || '').trim();
                             const giro = String(c.giro || '').trim();
                             const claveC = normalizarTextoClave(nom);
-                            if (!claveC || eliminados.includes(claveC)) return;
+                            if (!claveC || eliminadosSet.has(claveC)) return;
 
-                            const idx = catalogoClientes.findIndex(x => normalizarTextoClave(x.nombre) === claveC);
-                            if (idx >= 0) {
-                                if (tel && !catalogoClientes[idx].telefono) catalogoClientes[idx].telefono = tel;
-                                if (dir && dir !== 'Sin dirección registrada' && (!catalogoClientes[idx].direccion || catalogoClientes[idx].direccion === 'Sin dirección registrada')) catalogoClientes[idx].direccion = dir;
-                                if (cor && !catalogoClientes[idx].correo) catalogoClientes[idx].correo = cor;
-                                if (nit && !catalogoClientes[idx].nit) catalogoClientes[idx].nit = nit;
-                                if (nrc && !catalogoClientes[idx].nrc) catalogoClientes[idx].nrc = nrc;
-                                if (giro && !catalogoClientes[idx].giro) catalogoClientes[idx].giro = giro;
+                            const ex = mapaCli.get(claveC);
+                            if (ex) {
+                                if (tel && !ex.telefono) ex.telefono = tel;
+                                if (dir && dir !== 'Sin dirección registrada' && (!ex.direccion || ex.direccion === 'Sin dirección registrada')) ex.direccion = dir;
+                                if (cor && !ex.correo) ex.correo = cor;
+                                if (nit && !ex.nit) ex.nit = nit;
+                                if (nrc && !ex.nrc) ex.nrc = nrc;
+                                if (giro && !ex.giro) ex.giro = giro;
                             } else {
-                                catalogoClientes.push({
-                                    nombre: nom,
-                                    telefono: tel,
-                                    direccion: dir || 'Sin dirección registrada',
-                                    correo: cor,
-                                    nit: nit,
-                                    nrc: nrc,
-                                    giro: giro
-                                });
+                                const nuevoC = { nombre: nom, telefono: tel, direccion: dir || 'Sin dirección registrada', correo: cor, nit: nit, nrc: nrc, giro: giro };
+                                catalogoClientes.push(nuevoC);
+                                mapaCli.set(claveC, nuevoC);
                             }
                         });
-                        if (typeof depurarDuplicadosCatalogo === 'function') depurarDuplicadosCatalogo();
                     }
 
                     if (Array.isArray(data.productosCostos) && data.productosCostos.length > 0 && typeof importarCostosProductosDesdeSheets === 'function') {
@@ -3896,7 +3961,6 @@
                         try { importarNotasClientesDesdeSheets(Array.isArray(data.notasClientes) ? data.notasClientes : []); } catch (eNC) {}
                     }
 
-                    // Mostrar última sincronización de Drive en el header
                     if (data.syncMeta && data.syncMeta.ultimaSincronizacion) {
                         const badge = document.getElementById('headerLastSyncBadge');
                         if (badge) {
@@ -3907,15 +3971,20 @@
                     }
 
                     actualizarTodoAdmin();
-                    if (!silent) {
+                    if (!silent && logueado) {
+                        actualizarBarraCargaSheets(true, 100, '¡Datos actualizados!', `${registrosGlobales.length} facturas/CCF y ${catalogoClientes.length} clientes listos.`);
+                        setTimeout(() => actualizarBarraCargaSheets(false), 1800);
                         showToast('Datos Actualizados', `${registrosGlobales.length} facturas/CCF y ${catalogoClientes.length} clientes cargados.`, 'success');
                     }
                 }
             } catch (errProc) {
                 console.error('Error al procesar datos de Google Sheets:', errProc);
+                actualizarBarraCargaSheets(false);
                 if (!silent) {
                     showToast('Aviso de Procesamiento', String(errProc.message || 'Ocurrió un detalle al mostrar los datos.'), 'warning');
                 }
+            } finally {
+                cargandoDatosSheetsEnCurso = false;
             }
         }
 
@@ -4078,12 +4147,12 @@
             actualizarRelojHeader();
             setInterval(actualizarRelojHeader, 30000);
             restaurarSesionSiExiste();
-            // Auto-actualizar lectura desde Sheets cada 60 segundos si está logueado
+            // Auto-actualizar lectura desde Sheets cada 5 minutos si está logueado (sin interrumpir el trabajo)
             setInterval(() => {
-                if (scriptEndpoint && !syncDriveActiva && document.getElementById('loginScreen').classList.contains('hidden')) {
+                if (scriptEndpoint && !syncDriveActiva && !cargandoDatosSheetsEnCurso && document.getElementById('loginScreen').classList.contains('hidden')) {
                     cargarDatosDesdeGoogleSheets(true);
                 }
-            }, 60000);
+            }, 300000);
         };
         /**
          * Corrige caracteres rotos o mal codificados (como , U+FFFD o Mojibake Ã±/Ã³) en palabras comunes y textos de facturas
@@ -7729,63 +7798,54 @@
             }
         }
 
-        function sincronizarCatalogoClientesDesdeRegistros() {
+        function sincronizarCatalogoClientesDesdeRegistros(skipRender = false) {
             let guardados = [];
             try {
                 const raw = localStorage.getItem('logiflow_catalogo_clientes_v1');
                 if (raw) guardados = JSON.parse(raw);
             } catch(e) {}
+            if (Array.isArray(guardados) && catalogoClientes.length === 0) catalogoClientes = guardados;
 
-            if (Array.isArray(guardados)) {
-                catalogoClientes = guardados;
-            }
-
-            let eliminados = [];
+            const eliminadosSet = new Set();
             try {
                 const raw = localStorage.getItem('logiflow_clientes_eliminados_v1');
-                if (raw) eliminados = JSON.parse(raw);
+                if (raw) (JSON.parse(raw) || []).forEach(k => eliminadosSet.add(k));
             } catch(e) {}
 
+            const mapaCli = new Map();
+            catalogoClientes.forEach(c => {
+                const k = normalizarTextoClave(c.nombre);
+                if (k && !mapaCli.has(k)) mapaCli.set(k, c);
+            });
+
             if (Array.isArray(registrosGlobales)) {
-                registrosGlobales.forEach(r => {
-                    if (r.cliente && r.cliente !== 'N/A' && r.cliente !== 'Uso Interno / Movimiento Logístico') {
+                for (let i = 0; i < registrosGlobales.length; i++) {
+                    const r = registrosGlobales[i];
+                    if (r.cliente && r.cliente !== 'N/A' && r.cliente !== 'Consumidor Final' && r.cliente !== 'Uso Interno / Movimiento Logístico') {
                         const nom = (typeof resolverNombreClienteRenombrado === 'function')
                             ? resolverNombreClienteRenombrado(String(r.cliente).trim())
                             : String(r.cliente).trim();
                         if (nom && nom !== r.cliente) r.cliente = nom;
+                        const claveBuscada = normalizarTextoClave(nom);
+                        if (!claveBuscada || eliminadosSet.has(claveBuscada)) continue;
                         const tel = String(r.telefonoCliente || '').trim();
                         const dir = String(r.destino || r.linkUbicacion || '').trim();
-                        const claveBuscada = normalizarTextoClave(nom);
-                        if (!claveBuscada || eliminados.includes(claveBuscada)) return;
-                        
-                        let idx = catalogoClientes.findIndex(c => normalizarTextoClave(c.nombre) === claveBuscada);
-                        if (idx >= 0) {
-                            if (!catalogoClientes[idx].telefono && tel) catalogoClientes[idx].telefono = tel;
-                            if ((!catalogoClientes[idx].direccion || catalogoClientes[idx].direccion === 'Sin dirección registrada' || catalogoClientes[idx].direccion === 'Destino por coordinar') && dir && dir !== 'Destino por coordinar') {
-                                catalogoClientes[idx].direccion = dir;
-                            }
+                        const ex = mapaCli.get(claveBuscada);
+                        if (ex) {
+                            if (!ex.telefono && tel) ex.telefono = tel;
+                            if ((!ex.direccion || ex.direccion === 'Sin dirección registrada' || ex.direccion === 'Destino por coordinar') && dir && dir !== 'Destino por coordinar') ex.direccion = dir;
                         } else {
-                            catalogoClientes.push({
-                                nombre: nom,
-                                telefono: tel,
-                                direccion: (dir && dir !== 'Destino por coordinar') ? dir : 'Sin dirección registrada'
-                            });
+                            const nuevo = { nombre: nom, telefono: tel, direccion: (dir && dir !== 'Destino por coordinar') ? dir : 'Sin dirección registrada' };
+                            catalogoClientes.push(nuevo);
+                            mapaCli.set(claveBuscada, nuevo);
                         }
                     }
-                });
+                }
             }
-
-            depurarDuplicadosCatalogo();
-            renderClientesTable();
-            if (typeof renderSeguimientoClientes === 'function') {
-                renderSeguimientoClientes();
+            if (!skipRender) {
+                renderClientesTable();
+                poblarAutocompletadoClientes();
             }
-            if (typeof renderEstudioMercadoClientes === 'function' && typeof subTabClientesActiva !== 'undefined' && subTabClientesActiva === 'estudio') {
-                renderEstudioMercadoClientes();
-            } else if (typeof renderVistaRadiografia360Clientes === 'function' && typeof subTabClientesActiva !== 'undefined' && subTabClientesActiva === 'radiografia360') {
-                renderVistaRadiografia360Clientes();
-            }
-            poblarAutocompletadoClientes();
         }
 
         let clientesSearchDebounceTimer = null;
@@ -9787,7 +9847,9 @@ Si ahorita estás cotizando alguna obra, ampliación o necesitas reabastecer hie
             }
 
             let html = '';
-            for (let i = 0; i < filtrados.length; i++) {
+            const limiteRenderClientes = window._limiteRenderClientesActual || 250;
+            const totalMostrarClientes = Math.min(filtrados.length, limiteRenderClientes);
+            for (let i = 0; i < totalMostrarClientes; i++) {
                 const c = filtrados[i];
                 
                 const listaTels = parsearListaTelefonos(c.telefono);
@@ -9877,6 +9939,9 @@ Si ahorita estás cotizando alguna obra, ampliación o necesitas reabastecer hie
                         </td>
                     </tr>
                 `;
+            }
+            if (filtrados.length > limiteRenderClientes) {
+                html += `<tr><td colspan="8" class="py-3.5 text-center text-xs text-cyan-300 bg-cyan-500/10 space-x-2"><span>Mostrando ${totalMostrarClientes} de ${filtrados.length} clientes.</span><button type="button" onclick="window._limiteRenderClientesActual = (window._limiteRenderClientesActual || 250) + 250; renderClientesTable();" class="px-3 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-bold cursor-pointer">Ver 250 más</button><button type="button" onclick="window._limiteRenderClientesActual = 999999; renderClientesTable();" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 font-semibold cursor-pointer">Ver todos (${filtrados.length})</button></td></tr>`;
             }
             tbody.innerHTML = html;
         }
@@ -14041,7 +14106,9 @@ Si ahorita estás cotizando alguna obra, ampliación o necesitas reabastecer hie
             }
 
             let html = '';
-            for (let i = 0; i < filtrados.length; i++) {
+            const limiteRenderClientes = window._limiteRenderClientesActual || 250;
+            const totalMostrarClientes = Math.min(filtrados.length, limiteRenderClientes);
+            for (let i = 0; i < totalMostrarClientes; i++) {
                 const c = filtrados[i];
                 const normKey = c.normNom;
 
@@ -17751,7 +17818,7 @@ Si ahorita estás cotizando alguna obra, ampliación o necesitas reabastecer hie
             }
 
             // Renderizar máximo 300 filas para rendimiento instantáneo (siempre con búsqueda instantánea sobre todo el dataset)
-            const limiteRender = 300;
+            const limiteRender = window._limiteRenderFacturasActual || 300;
             const visibles = filtrados.slice(0, limiteRender);
             let html = '';
 
@@ -17843,7 +17910,7 @@ Si ahorita estás cotizando alguna obra, ampliación o necesitas reabastecer hie
             });
 
             if (filtrados.length > limiteRender) {
-                html += `<tr><td colspan="9" class="py-3 text-center text-xs text-amber-300 bg-amber-500/10">Mostrando los primeros ${limiteRender} de ${filtrados.length} documentos. Usa el buscador o los filtros de fecha para acotar resultados.</td></tr>`;
+                html += `<tr><td colspan="9" class="py-3.5 text-center text-xs text-amber-300 bg-amber-500/10 space-x-2"><span>Mostrando ${visibles.length} de ${filtrados.length} documentos.</span><button type="button" onclick="window._limiteRenderFacturasActual = (window._limiteRenderFacturasActual || 300) + 300; filtrarTablaFacturasCcf();" class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold cursor-pointer">Ver 300 más</button><button type="button" onclick="window._limiteRenderFacturasActual = 999999; filtrarTablaFacturasCcf();" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 font-semibold cursor-pointer">Ver todas (${filtrados.length})</button></td></tr>`;
             }
 
             tbody.innerHTML = html;
