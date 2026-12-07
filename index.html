@@ -3517,11 +3517,36 @@
                 showToast('Sincronizando', 'Consultando base de datos en Google Sheets...', 'info');
             }
 
+            let data = null;
             try {
-                const response = await fetch(scriptEndpoint);
-                const data = await response.json();
+                const response = await fetch(scriptEndpoint, { redirect: 'follow' });
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status} al consultar Google Sheets`);
+                }
+                const rawText = await response.text();
+                try {
+                    data = JSON.parse(rawText);
+                } catch (parseErr) {
+                    if (rawText && (rawText.includes('accounts.google.com') || rawText.includes('<!DOCTYPE') || rawText.includes('<html'))) {
+                        throw new Error('Google devolvió una página HTML en lugar de JSON. Verifica en Apps Script que la Aplicación Web tenga "Quién tiene acceso: Cualquier persona".');
+                    }
+                    throw new Error('Respuesta no válida del servidor de Google Sheets.');
+                }
+            } catch (errNet) {
+                console.error('Error de red al cargar Google Sheets:', errNet);
+                if (!silent) {
+                    showToast('Error de Conexión', String(errNet.message || 'No se pudo conectar con Google Sheets. Verifique la URL y permisos de la Web App.'), 'error');
+                }
+                return;
+            }
 
-                if (data.status === 'success') {
+            try {
+                if (data && data.status === 'error') {
+                    if (!silent) showToast('Error en Google Sheets', String(data.message || 'Error interno en el script.'), 'error');
+                    return;
+                }
+
+                if (data && data.status === 'success') {
                     if (Array.isArray(data.registros)) {
                         registrosGlobales = data.registros.map((item, index) => {
                             const clienteResuelto = resolverNombreClienteRenombrado(item.cliente || 'Consumidor Final');
@@ -3560,22 +3585,17 @@
                             };
                         });
 
-                        // Cache local rápido de JSON y PDF de Drive
-                        registrosGlobales.forEach(r => {
-                            if (r.jsonRaw && typeof guardarJsonFacturaLocal === 'function') {
-                                guardarJsonFacturaLocal(r.factura, r.jsonRaw, r.tipoDocumento || '');
+                        // Los JSON y PDFs ya viven en memoria dentro de registrosGlobales (sin saturar localStorage)
+                        try {
+                            if (typeof recalcularMontosTodosJsonVinculados === 'function') {
+                                recalcularMontosTodosJsonVinculados();
                             }
-                            if (r.drivePdfUrl && typeof guardarDrivePdfFacturaLocal === 'function') {
-                                guardarDrivePdfFacturaLocal(r.factura, { viewUrl: r.drivePdfUrl, previewUrl: r.drivePdfUrl });
+                        } catch (eRec) { console.warn('Aviso recalcularMontos:', eRec); }
+                        try {
+                            if (typeof sincronizarCatalogoClientesDesdeRegistros === 'function') {
+                                sincronizarCatalogoClientesDesdeRegistros();
                             }
-                        });
-
-                        if (typeof recalcularMontosTodosJsonVinculados === 'function') {
-                            recalcularMontosTodosJsonVinculados();
-                        }
-                        if (typeof sincronizarCatalogoClientesDesdeRegistros === 'function') {
-                            sincronizarCatalogoClientesDesdeRegistros();
-                        }
+                        } catch (eSyncCli) { console.warn('Aviso sincronizarCatalogoClientes:', eSyncCli); }
                     }
 
                     // Importar CLIENTES desde hoja CLIENTES
@@ -3622,11 +3642,11 @@
                     }
 
                     if (Array.isArray(data.productosCostos) && data.productosCostos.length > 0 && typeof importarCostosProductosDesdeSheets === 'function') {
-                        importarCostosProductosDesdeSheets(data.productosCostos);
+                        try { importarCostosProductosDesdeSheets(data.productosCostos); } catch (ePC) {}
                     }
 
                     if (typeof importarNotasClientesDesdeSheets === 'function') {
-                        importarNotasClientesDesdeSheets(Array.isArray(data.notasClientes) ? data.notasClientes : []);
+                        try { importarNotasClientesDesdeSheets(Array.isArray(data.notasClientes) ? data.notasClientes : []); } catch (eNC) {}
                     }
 
                     // Mostrar última sincronización de Drive en el header
@@ -3644,10 +3664,10 @@
                         showToast('Datos Actualizados', `${registrosGlobales.length} facturas/CCF y ${catalogoClientes.length} clientes cargados.`, 'success');
                     }
                 }
-            } catch (err) {
-                console.error('Error al cargar Google Sheets:', err);
+            } catch (errProc) {
+                console.error('Error al procesar datos de Google Sheets:', errProc);
                 if (!silent) {
-                    showToast('Error de Conexión', 'No se pudo conectar con Google Sheets. Verifique la URL configurada.', 'error');
+                    showToast('Aviso de Procesamiento', String(errProc.message || 'Ocurrió un detalle al mostrar los datos.'), 'warning');
                 }
             }
         }
