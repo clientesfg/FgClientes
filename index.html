@@ -3680,6 +3680,7 @@
             let totalNuevasFact = 0;
             let totalPdfs = 0;
             let totalNuevosCli = 0;
+            let totalSinAcceso = 0;
             let loteNum = 0;
             let resetFlag = forzarReinicio;
 
@@ -3688,10 +3689,17 @@
                     loteNum++;
                     if (titulo) titulo.textContent = `Sincronizando Google Drive — Lote #${loteNum}...`;
                     const sep = scriptEndpoint.includes('?') ? '&' : '?';
-                    const url = `${scriptEndpoint}${sep}action=syncDriveBatch&maxMs=20000&maxFiles=80${resetFlag ? '&reset=1' : ''}`;
+                    const url = `${scriptEndpoint}${sep}action=syncDriveBatch&maxMs=15000&maxFiles=50${resetFlag ? '&reset=1' : ''}`;
                     resetFlag = false;
 
-                    const resp = await fetch(url);
+                    const controller = new AbortController();
+                    const timerId = setTimeout(() => controller.abort(), 55000);
+                    let resp;
+                    try {
+                        resp = await fetch(url, { signal: controller.signal });
+                    } finally {
+                        clearTimeout(timerId);
+                    }
                     const res = await resp.json();
 
                     if (res.status === 'busy') {
@@ -3706,25 +3714,36 @@
                     totalNuevasFact += (res.nuevasFacturas || 0);
                     totalPdfs += (res.pdfsVinculados || 0);
                     totalNuevosCli += (res.clientesNuevos || 0);
+                    totalSinAcceso += (res.carpetasSinAcceso || 0);
 
-                    const pct = res.done ? 100 : Math.min(95, Math.max(15, Math.round(100 - ((res.carpetasPendientes || 0) * 5))));
+                    const pct = res.done ? 100 : Math.min(95, Math.max(12, Math.round(100 - Math.min(85, (res.carpetasPendientes || 0) * 3))));
                     if (barra) barra.style.width = pct + '%';
                     if (detalle) {
-                        detalle.textContent = `Carpeta: ${res.carpetaActual || 'Drive'} • +${totalNuevasFact} facturas/CCF • +${totalPdfs} PDFs • +${totalNuevosCli} clientes • ${res.carpetasPendientes || 0} subcarpetas en cola`;
+                        detalle.textContent = `Carpeta: ${res.carpetaActual || 'Drive'} • Total en Sheets: ${res.totalEnHoja || 0} • +${totalNuevasFact} nuevas • +${totalPdfs} PDFs • +${totalNuevosCli} clientes • ${res.carpetasPendientes || 0} en cola`;
+                    }
+
+                    // Refrescar pantalla en vivo tras el primer lote y cada 3 lotes para ir viendo los datos de inmediato
+                    if (loteNum === 1 || loteNum % 3 === 0) {
+                        cargarDatosDesdeGoogleSheets(true);
                     }
 
                     if (res.done) break;
                 }
 
                 await cargarDatosDesdeGoogleSheets(true);
-                if (syncDriveCancelar) {
+                if (totalSinAcceso > 0) {
+                    showToast('Atención: Carpetas sin Permiso', `${totalSinAcceso} carpeta(s) no pudieron abrirse. Revisa que estén compartidas con el correo del Google Sheet.`, 'warning');
+                } else if (syncDriveCancelar) {
                     showToast('Sincronización Pausada', `Importadas ${totalNuevasFact} facturas y ${totalPdfs} PDFs hasta el momento.`, 'warning');
                 } else {
                     showToast('Google Drive Sincronizado', `Listo: +${totalNuevasFact} facturas/CCF, +${totalPdfs} PDFs vinculados y +${totalNuevosCli} clientes nuevos.`, 'success');
                 }
             } catch (err) {
                 console.error('Error sync Drive:', err);
-                showToast('Error al Sincronizar Drive', String(err.message || err), 'error');
+                const msgErr = (err && err.name === 'AbortError')
+                    ? 'El lote tardó demasiado. Pulsa Sincronizar Drive nuevamente para continuar donde quedó.'
+                    : String(err.message || err);
+                showToast('Error al Sincronizar Drive', msgErr, 'error');
             } finally {
                 syncDriveActiva = false;
                 if (iconBtn) iconBtn.classList.remove('fa-spin');
