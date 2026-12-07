@@ -86,12 +86,12 @@
                 <div class="absolute -top-12 -right-12 w-32 h-32 bg-emerald-500/20 rounded-full blur-2xl pointer-events-none"></div>
                 <div class="absolute -bottom-12 -left-12 w-32 h-32 bg-accentBlue/20 rounded-full blur-2xl pointer-events-none"></div>
 
-                <div class="text-center mb-8">
-                    <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-tr from-emerald-500 to-blue-600 text-white text-2xl shadow-lg mb-4">
-                        <i class="fa-solid fa-database"></i>
+                <div class="text-center mb-7">
+                    <div class="inline-flex items-center justify-center bg-white/95 px-6 py-3 rounded-2xl shadow-xl shadow-red-950/30 border border-white/20 mb-4">
+                        <img src="logo-ferrogar.png" alt="Ferretería Ferrogar FG" class="h-12 sm:h-14 w-auto object-contain">
                     </div>
-                    <h1 class="text-2xl font-bold tracking-tight">Ferretería Ferrogar</h1>
-                    <p class="text-slate-400 text-sm mt-1">Sistema Automatizado de Clientes, Productos y Facturación DTE</p>
+                    <h1 class="text-xl font-bold tracking-tight text-slate-100">Ferretería Ferrogar S.A. de C.V.</h1>
+                    <p class="text-slate-400 text-xs sm:text-sm mt-1">Sistema Automatizado de Clientes, Productos y Facturación DTE</p>
                 </div>
 
                 <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-5">
@@ -123,8 +123,8 @@
         <div id="adminDashboard" class="hidden flex-1 flex flex-col">
             <header class="bg-darkCard border-b border-slate-700/60 px-3 sm:px-6 py-2.5 sm:py-4 flex items-center justify-between sticky top-0 z-30">
                 <div class="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
-                    <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-emerald-500/25 to-blue-500/25 text-emerald-400 border border-emerald-500/30 flex items-center justify-center text-base sm:text-lg shrink-0">
-                        <i class="fa-solid fa-database"></i>
+                    <div class="bg-white/95 px-2.5 py-1.5 rounded-xl shadow flex items-center justify-center shrink-0">
+                        <img src="logo-ferrogar.png" alt="Ferrogar FG" class="h-6 sm:h-7 w-auto object-contain">
                     </div>
                     <div class="min-w-0">
                         <h2 class="font-bold text-xs sm:text-base leading-tight truncate max-w-[160px] xs:max-w-xs sm:max-w-none">Clientes y Productos — Ferretería Ferrogar S.A. de C.V.</h2>
@@ -1360,15 +1360,83 @@
                             </div>
 
                             <div>
-                                <label for="selectFiltroPeriodoFacturaCcf" class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Período / Rango</label>
+                                <label for="selectFiltroPeriodoFacturaCcf" class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Período / Fecha</label>
                                 <select id="selectFiltroPeriodoFacturaCcf" onchange="cambiarPeriodoFiltroFacturasCcf()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-200 text-xs focus:outline-none focus:border-cyan-400">
                                     <option value="todos">Todo el Historial</option>
                                     <option value="hoy">Hoy</option>
                                     <option value="ayer">Ayer</option>
-                                    <option value="mes_actual">Este Mes</option>
+                                    <option value="dia">Día Específico</option>
+                                    <option value="mes">Por Mes</option>
+                                    <option value="anio">Por Año</option>
                                     <option value="personalizado">Rango Personalizado</option>
                                 </select>
                             </div>
+                        </div>
+
+                        <!-- Barra Rápida de Calendario Interactivo (Día / Mes / Año) -->
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" id="btnToggleCalendarioFacturas" onclick="toggleCalendarioFacturas()" class="px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all">
+                                    <i class="fa-solid fa-calendar-days"></i>
+                                    <span>Calendario (Día / Mes / Año)</span>
+                                </button>
+                                <span id="badgeFiltroFechaActivoFacturas" class="hidden px-2.5 py-1 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 text-[11px] font-bold flex items-center gap-1.5"></span>
+                            </div>
+
+                            <!-- Selectores rápidos según modo (Día, Mes o Año) -->
+                            <div class="flex flex-wrap items-center gap-2">
+                                <div id="wrapFiltroDiaFacturaCcf" class="hidden flex items-center gap-1.5">
+                                    <label for="inputFiltroDiaFacturaCcf" class="text-[10px] font-bold text-slate-400">Día:</label>
+                                    <input type="date" id="inputFiltroDiaFacturaCcf" onchange="seleccionarDiaFacturaDesdeInput(this.value)" class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-slate-200 text-xs focus:outline-none focus:border-cyan-400">
+                                </div>
+                                <div id="wrapFiltroMesFacturaCcf" class="hidden flex items-center gap-1.5">
+                                    <label for="inputFiltroMesFacturaCcf" class="text-[10px] font-bold text-slate-400">Mes:</label>
+                                    <input type="month" id="inputFiltroMesFacturaCcf" onchange="filtrarTablaFacturasCcf(); renderCalendarioFacturas();" class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-slate-200 text-xs focus:outline-none focus:border-cyan-400">
+                                </div>
+                                <div id="wrapFiltroAnioFacturaCcf" class="hidden flex items-center gap-1.5">
+                                    <label for="selectFiltroAnioFacturaCcf" class="text-[10px] font-bold text-slate-400">Año:</label>
+                                    <select id="selectFiltroAnioFacturaCcf" onchange="filtrarTablaFacturasCcf(); renderCalendarioFacturas();" class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-slate-200 text-xs focus:outline-none focus:border-cyan-400"></select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Calendario Visual Interactivo de Facturas y CCF -->
+                        <div id="panelCalendarioFacturas" class="hidden bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-1.5">
+                                    <button type="button" onclick="moverMesCalendarioFacturas(-1)" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center cursor-pointer" title="Mes anterior">
+                                        <i class="fa-solid fa-chevron-left text-xs"></i>
+                                    </button>
+                                    <select id="calFacturasMesSelect" onchange="cambiarMesAnioCalendarioFacturas()" class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-100 focus:outline-none focus:border-cyan-400">
+                                        <option value="0">Enero</option><option value="1">Febrero</option><option value="2">Marzo</option>
+                                        <option value="3">Abril</option><option value="4">Mayo</option><option value="5">Junio</option>
+                                        <option value="6">Julio</option><option value="7">Agosto</option><option value="8">Septiembre</option>
+                                        <option value="9">Octubre</option><option value="10">Noviembre</option><option value="11">Diciembre</option>
+                                    </select>
+                                    <select id="calFacturasAnioSelect" onchange="cambiarMesAnioCalendarioFacturas()" class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-100 focus:outline-none focus:border-cyan-400"></select>
+                                    <button type="button" onclick="moverMesCalendarioFacturas(1)" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center cursor-pointer" title="Mes siguiente">
+                                        <i class="fa-solid fa-chevron-right text-xs"></i>
+                                    </button>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <button type="button" onclick="filtrarPorMesCalendarioActual()" class="px-2.5 py-1.5 rounded-xl bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 border border-blue-500/40 text-[11px] font-bold cursor-pointer">
+                                        Ver todo este mes
+                                    </button>
+                                    <button type="button" onclick="filtrarPorAnioCalendarioActual()" class="px-2.5 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 border border-purple-500/40 text-[11px] font-bold cursor-pointer">
+                                        Ver todo este año
+                                    </button>
+                                    <button type="button" onclick="limpiarSoloFechaFacturas()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-semibold cursor-pointer">
+                                        Ver todo
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase text-slate-500">
+                                <div>Lun</div><div>Mar</div><div>Mié</div><div>Jue</div><div>Vie</div><div>Sáb</div><div>Dom</div>
+                            </div>
+                            <div id="gridDiasCalendarioFacturas" class="grid grid-cols-7 gap-1.5"></div>
+                            <p class="text-[10px] text-slate-500 flex items-center gap-2">
+                                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Días con Facturas / CCF (toca un día para filtrarlo)</span>
+                            </p>
                         </div>
 
                         <!-- Selector de Fechas Personalizadas -->
@@ -2751,6 +2819,69 @@
             </div>
         </div>
 
+        <!-- ================= ASISTENTE IA FERROGAR (FLOTANTE) ================= -->
+        <button type="button" id="btnAbrirAsistenteIA" onclick="togglePanelAsistenteIA()" title="Abrir Asistente IA Ferrogar" class="hidden fixed bottom-5 right-5 z-[115] px-4 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 via-blue-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 text-white font-bold text-xs shadow-2xl shadow-blue-600/40 border border-white/15 flex items-center gap-2 cursor-pointer transition-all hover:scale-105">
+            <i class="fa-solid fa-wand-magic-sparkles text-sm"></i>
+            <span>Asistente IA</span>
+        </button>
+
+        <div id="panelAsistenteIA" class="hidden fixed bottom-20 right-4 sm:right-5 z-[120] w-[calc(100vw-2rem)] sm:w-[420px] max-h-[78vh] bg-slate-900 border border-indigo-500/40 rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+            <!-- Header IA -->
+            <div class="bg-gradient-to-r from-slate-900 via-indigo-950/80 to-slate-900 border-b border-slate-800 px-4 py-3 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-500 to-emerald-500 text-white flex items-center justify-center shadow">
+                        <i class="fa-solid fa-robot text-sm"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-xs sm:text-sm text-white leading-tight">Asistente IA Ferrogar</h4>
+                        <span id="estadoBadgeIA" class="text-[10px] text-emerald-400 flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Conectado a tus datos en vivo
+                        </span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1">
+                    <button type="button" onclick="toggleConfigGeminiIA()" title="Configurar Gemini API Key (opcional)" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center cursor-pointer">
+                        <i class="fa-solid fa-key text-xs"></i>
+                    </button>
+                    <button type="button" onclick="limpiarChatIA()" title="Limpiar conversación" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center cursor-pointer">
+                        <i class="fa-solid fa-broom text-xs"></i>
+                    </button>
+                    <button type="button" onclick="togglePanelAsistenteIA()" title="Cerrar" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 flex items-center justify-center cursor-pointer">
+                        <i class="fa-solid fa-xmark text-sm"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Panel opcional de Gemini API Key -->
+            <div id="panelConfigGeminiIA" class="hidden bg-slate-950 border-b border-slate-800 p-3 space-y-2 text-xs">
+                <p class="text-[11px] text-slate-300 font-semibold"><i class="fa-solid fa-sparkles text-indigo-400 mr-1"></i> Gemini API Key (Opcional)</p>
+                <p class="text-[10px] text-slate-400">El asistente ya responde consultas de ventas, clientes, productos, facturas y redacta WhatsApp sin clave. Si agregas tu API Key de Google AI Studio, también responde preguntas abiertas avanzadas.</p>
+                <div class="flex gap-2">
+                    <input type="password" id="inputGeminiApiKeyIA" placeholder="AIza..." class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-indigo-400">
+                    <button type="button" onclick="guardarGeminiApiKeyIA()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-bold text-xs cursor-pointer">Guardar</button>
+                </div>
+            </div>
+
+            <!-- Chips de acciones rápidas -->
+            <div class="px-3 py-2 bg-slate-950/60 border-b border-slate-800 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                <button type="button" onclick="enviarConsultaRapidaIA('Resumen general del negocio')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-800 hover:bg-indigo-500/25 text-slate-200 hover:text-indigo-200 border border-slate-700 text-[10px] font-semibold cursor-pointer">📊 Resumen</button>
+                <button type="button" onclick="enviarConsultaRapidaIA('Top 10 mejores clientes')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-800 hover:bg-emerald-500/25 text-slate-200 hover:text-emerald-200 border border-slate-700 text-[10px] font-semibold cursor-pointer">🏆 Top Clientes</button>
+                <button type="button" onclick="enviarConsultaRapidaIA('Clientes inactivos para enviar mensaje')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-800 hover:bg-amber-500/25 text-slate-200 hover:text-amber-200 border border-slate-700 text-[10px] font-semibold cursor-pointer">⚠️ Inactivos + WhatsApp</button>
+                <button type="button" onclick="enviarConsultaRapidaIA('Productos más vendidos')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-800 hover:bg-cyan-500/25 text-slate-200 hover:text-cyan-200 border border-slate-700 text-[10px] font-semibold cursor-pointer">📦 Top Productos</button>
+            </div>
+
+            <!-- Mensajes del Chat -->
+            <div id="mensajesChatIA" class="flex-1 overflow-y-auto p-3.5 space-y-3 text-xs min-h-[260px]"></div>
+
+            <!-- Input -->
+            <form onsubmit="enviarMensajeChatIA(event)" class="p-3 bg-slate-950 border-t border-slate-800 flex items-center gap-2">
+                <input type="text" id="inputMensajeChatIA" autocomplete="off" placeholder="Ej: Envía mensaje a Marvin / Top clientes / CCF 815..." class="flex-1 bg-slate-900 border border-slate-700 focus:border-indigo-400 focus:outline-none rounded-xl px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500">
+                <button type="submit" class="w-9 h-9 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 text-white flex items-center justify-center shrink-0 cursor-pointer shadow">
+                    <i class="fa-solid fa-paper-plane text-xs"></i>
+                </button>
+            </form>
+        </div>
+
         <!-- ================= MODAL: SUBIR JSON MANUAL ================= -->
         <div id="modalSubirJsonManual" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4">
             <div class="bg-darkCard border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
@@ -3345,7 +3476,64 @@
                 toast.classList.add('translate-y-24', 'opacity-0');
             }, actionUrl ? 7000 : 3500);
         }
-        // Helpers de compatibilidad para botones heredados del visor DTE
+        // Helpers de compatibilidad y filtros comerciales clave
+        const sucursalesOficiales = [
+            'FG MATRIZ', 'FG HIERROGAR', 'FG VIÑEDO', 'FG COMALAPA', 'CONSTRUGAR AGUILA', 'CONSTRUGAR AUTOPISTA', 'Local L6'
+        ];
+
+        function normalizarSucursalOrigenOficial(origenRaw, fallback = 'Sin Sucursal') {
+            const raw = String(origenRaw || '').trim();
+            if (!raw || raw.toUpperCase() === 'N/A' || raw.toLowerCase() === 'sin asignar' || raw.toLowerCase() === 'sin sucursal') {
+                return fallback;
+            }
+            const norm = normalizarTextoClave(raw);
+            if (!norm) return fallback;
+            for (let i = 0; i < sucursalesOficiales.length; i++) {
+                if (normalizarTextoClave(sucursalesOficiales[i]) === norm) return sucursalesOficiales[i];
+            }
+            if (norm.includes('matriz') || norm === 'fgm' || norm === 'fg') return 'FG MATRIZ';
+            if (norm.includes('hierrogar') || norm.includes('hierro')) return 'FG HIERROGAR';
+            if (norm.includes('vinedo')) return 'FG VIÑEDO';
+            if (norm.includes('comalapa')) return 'FG COMALAPA';
+            if (norm.includes('aguila')) return 'CONSTRUGAR AGUILA';
+            if (norm.includes('autopista')) return 'CONSTRUGAR AUTOPISTA';
+            if (norm === 'l6' || norm.includes('locall6')) return 'Local L6';
+            return raw;
+        }
+
+        function esRegistroTraslado(r) {
+            if (!r) return false;
+            const cli = String(r.cliente || '').trim().toLowerCase();
+            if (cli === 'uso interno / movimiento logístico' || cli === 'uso interno / movimiento logistico') return true;
+            const fact = String(r.factura || '').trim().toLowerCase();
+            if (fact.startsWith('traslado') || fact.startsWith('translado')) return true;
+            return false;
+        }
+
+        function esViajeComercialEstudio(r) {
+            if (!r) return false;
+            if (r.estado === 'Cancelado') return false;
+            if (esRegistroTraslado(r)) return false;
+            const cli = String(r.cliente || '').trim();
+            if (!cli || cli.toUpperCase() === 'N/A') return false;
+            return true;
+        }
+
+        function detectarDocumentosDeFacturaParaDrive(r) {
+            if (!r || !r.factura) return [];
+            const tipo = (r.tipoDocumento === 'CCF' || String(r.factura).toUpperCase().startsWith('CCF')) ? 'CCF' : 'FACTURA';
+            return [{ numero: String(r.factura).trim(), tipo: tipo }];
+        }
+
+        function buscarEntregaConfirmadaLocal() { return null; }
+        function esRegistroEntregado() { return true; }
+        function obtenerComprobanteLocal() { return null; }
+        function buscarSubFacturaIndividualEnDriveDesdeSheet() { iniciarSincronizacionDriveWeb(false); }
+        function buscarDocumentoDriveParaFacturaExistente() { iniciarSincronizacionDriveWeb(false); }
+        function renderAdminKPIs() {}
+        function renderPendientesTable() {}
+        function renderHistoricoTable() {}
+
         function abrirExpedienteCliente(nombre) {
             if (typeof abrirModalExpedienteCliente === 'function') {
                 abrirModalExpedienteCliente(encodeURIComponent(decodeURIComponent(String(nombre || ''))));
@@ -3709,7 +3897,7 @@
                     loteNum++;
                     if (titulo) titulo.textContent = `Sincronizando Google Drive — Lote #${loteNum}...`;
                     const sep = scriptEndpoint.includes('?') ? '&' : '?';
-                    const url = `${scriptEndpoint}${sep}action=syncDriveBatch&maxMs=15000&maxFiles=50${resetFlag ? '&reset=1' : ''}`;
+                    const url = `${scriptEndpoint}${sep}action=syncDriveBatch&maxMs=22000&maxFiles=120${resetFlag ? '&reset=1' : ''}`;
                     resetFlag = false;
 
                     const controller = new AbortController();
@@ -17182,29 +17370,216 @@ Si ahorita estás cotizando alguna obra, ampliación o necesitas reabastecer hie
                 if (selVal && (selVal === 'todos' || sucursales.has(selVal))) selectOrigen.value = selVal;
             }
 
+            poblarAniosFacturasCcf(todosDocs);
+            renderCalendarioFacturas();
             filtrarTablaFacturasCcf();
         }
 
-        function cambiarPeriodoFiltroFacturasCcf() {
-            const sel = document.getElementById('selectFiltroPeriodoFacturaCcf');
-            const cont = document.getElementById('contenedorFechasPersonalizadasFacturasCcf');
-            if (sel && cont) {
-                if (sel.value === 'personalizado') cont.classList.remove('hidden');
-                else cont.classList.add('hidden');
+        // ==========================================
+        // CALENDARIO INTERACTIVO (DÍA / MES / AÑO) PARA FACTURAS Y CCF
+        // ==========================================
+        let calFacturasAnioActual = new Date().getFullYear();
+        let calFacturasMesActual = new Date().getMonth();
+        let calFacturasInicializadoConDatos = false;
+
+        function poblarAniosFacturasCcf(todosDocs) {
+            const aniosSet = new Set([String(new Date().getFullYear())]);
+            (todosDocs || []).forEach(d => {
+                const y = String(d.fecha || '').substring(0, 4);
+                if (/^\d{4}$/.test(y)) aniosSet.add(y);
+            });
+            const aniosOrdenados = Array.from(aniosSet).sort((a, b) => b.localeCompare(a));
+
+            // Posicionar calendario en el mes/año de la factura más reciente la primera vez que hay datos
+            if (!calFacturasInicializadoConDatos && todosDocs && todosDocs.length > 0 && todosDocs[0].fecha) {
+                const p = String(todosDocs[0].fecha).split('-');
+                if (p.length >= 2) {
+                    calFacturasAnioActual = parseInt(p[0], 10) || calFacturasAnioActual;
+                    calFacturasMesActual = Math.max(0, Math.min(11, (parseInt(p[1], 10) || 1) - 1));
+                    calFacturasInicializadoConDatos = true;
+                }
             }
+
+            const selAnioFiltro = document.getElementById('selectFiltroAnioFacturaCcf');
+            if (selAnioFiltro) {
+                const prev = selAnioFiltro.value;
+                selAnioFiltro.innerHTML = aniosOrdenados.map(y => `<option value="${y}">${y}</option>`).join('');
+                selAnioFiltro.value = (prev && aniosSet.has(prev)) ? prev : String(calFacturasAnioActual);
+            }
+
+            const selAnioCal = document.getElementById('calFacturasAnioSelect');
+            if (selAnioCal) {
+                selAnioCal.innerHTML = aniosOrdenados.map(y => `<option value="${y}">${y}</option>`).join('');
+                selAnioCal.value = String(calFacturasAnioActual);
+            }
+
+            const selMesCal = document.getElementById('calFacturasMesSelect');
+            if (selMesCal) selMesCal.value = String(calFacturasMesActual);
+        }
+
+        function toggleCalendarioFacturas() {
+            const panel = document.getElementById('panelCalendarioFacturas');
+            if (!panel) return;
+            panel.classList.toggle('hidden');
+            if (!panel.classList.contains('hidden')) {
+                poblarAniosFacturasCcf(obtenerTodasLasFacturasGlobales());
+                renderCalendarioFacturas();
+            }
+        }
+
+        function moverMesCalendarioFacturas(delta) {
+            calFacturasMesActual += delta;
+            if (calFacturasMesActual < 0) { calFacturasMesActual = 11; calFacturasAnioActual--; }
+            if (calFacturasMesActual > 11) { calFacturasMesActual = 0; calFacturasAnioActual++; }
+            const selMes = document.getElementById('calFacturasMesSelect');
+            const selAnio = document.getElementById('calFacturasAnioSelect');
+            if (selMes) selMes.value = String(calFacturasMesActual);
+            if (selAnio) {
+                if (!Array.from(selAnio.options).some(o => o.value === String(calFacturasAnioActual))) {
+                    const opt = document.createElement('option');
+                    opt.value = String(calFacturasAnioActual);
+                    opt.textContent = String(calFacturasAnioActual);
+                    selAnio.appendChild(opt);
+                }
+                selAnio.value = String(calFacturasAnioActual);
+            }
+            renderCalendarioFacturas();
+        }
+
+        function cambiarMesAnioCalendarioFacturas() {
+            const selMes = document.getElementById('calFacturasMesSelect');
+            const selAnio = document.getElementById('calFacturasAnioSelect');
+            if (selMes) calFacturasMesActual = parseInt(selMes.value, 10) || 0;
+            if (selAnio) calFacturasAnioActual = parseInt(selAnio.value, 10) || new Date().getFullYear();
+            renderCalendarioFacturas();
+        }
+
+        function seleccionarDiaCalendarioFacturas(fechaIso) {
+            const sel = document.getElementById('selectFiltroPeriodoFacturaCcf');
+            const inpDia = document.getElementById('inputFiltroDiaFacturaCcf');
+            if (sel) sel.value = 'dia';
+            if (inpDia) inpDia.value = fechaIso;
+            cambiarPeriodoFiltroFacturasCcf();
+            renderCalendarioFacturas();
+        }
+
+        function seleccionarDiaFacturaDesdeInput(fechaIso) {
+            if (fechaIso) {
+                const p = fechaIso.split('-');
+                if (p.length === 3) {
+                    calFacturasAnioActual = parseInt(p[0], 10);
+                    calFacturasMesActual = parseInt(p[1], 10) - 1;
+                }
+            }
+            filtrarTablaFacturasCcf();
+            renderCalendarioFacturas();
+        }
+
+        function filtrarPorMesCalendarioActual() {
+            const ym = `${calFacturasAnioActual}-${String(calFacturasMesActual + 1).padStart(2, '0')}`;
+            const sel = document.getElementById('selectFiltroPeriodoFacturaCcf');
+            const inpMes = document.getElementById('inputFiltroMesFacturaCcf');
+            if (sel) sel.value = 'mes';
+            if (inpMes) inpMes.value = ym;
+            cambiarPeriodoFiltroFacturasCcf();
+            renderCalendarioFacturas();
+        }
+
+        function filtrarPorAnioCalendarioActual() {
+            const sel = document.getElementById('selectFiltroPeriodoFacturaCcf');
+            const selAnio = document.getElementById('selectFiltroAnioFacturaCcf');
+            if (sel) sel.value = 'anio';
+            if (selAnio) selAnio.value = String(calFacturasAnioActual);
+            cambiarPeriodoFiltroFacturasCcf();
+            renderCalendarioFacturas();
+        }
+
+        function limpiarSoloFechaFacturas() {
+            const sel = document.getElementById('selectFiltroPeriodoFacturaCcf');
+            if (sel) sel.value = 'todos';
+            cambiarPeriodoFiltroFacturasCcf();
+            renderCalendarioFacturas();
+        }
+
+        function renderCalendarioFacturas() {
+            const grid = document.getElementById('gridDiasCalendarioFacturas');
+            if (!grid) return;
+
+            const todos = obtenerTodasLasFacturasGlobales();
+            const ymPrefix = `${calFacturasAnioActual}-${String(calFacturasMesActual + 1).padStart(2, '0')}`;
+            const conteoPorDia = {};
+            const montoPorDia = {};
+            todos.forEach(d => {
+                const f = String(d.fecha || '').split('T')[0];
+                if (f.startsWith(ymPrefix)) {
+                    conteoPorDia[f] = (conteoPorDia[f] || 0) + 1;
+                    montoPorDia[f] = (montoPorDia[f] || 0) + (Number(d.monto) || 0);
+                }
+            });
+
+            const fPeriodo = document.getElementById('selectFiltroPeriodoFacturaCcf')?.value || 'todos';
+            const diaSel = (fPeriodo === 'dia') ? (document.getElementById('inputFiltroDiaFacturaCcf')?.value || '') : '';
+            const primerDia = new Date(calFacturasAnioActual, calFacturasMesActual, 1);
+            const diasEnMes = new Date(calFacturasAnioActual, calFacturasMesActual + 1, 0).getDate();
+            let offsetInicio = primerDia.getDay() - 1; // Lunes = 0
+            if (offsetInicio < 0) offsetInicio = 6;
+
+            let html = '';
+            for (let b = 0; b < offsetInicio; b++) {
+                html += '<div></div>';
+            }
+            for (let dia = 1; dia <= diasEnMes; dia++) {
+                const iso = `${ymPrefix}-${String(dia).padStart(2, '0')}`;
+                const cnt = conteoPorDia[iso] || 0;
+                const mnt = montoPorDia[iso] || 0;
+                const esSel = (iso === diaSel);
+
+                const cls = esSel
+                    ? 'bg-cyan-500 text-slate-950 border-cyan-300 font-black shadow-lg shadow-cyan-500/30'
+                    : (cnt > 0
+                        ? 'bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-200 border-emerald-500/40 font-bold'
+                        : 'bg-slate-900/60 hover:bg-slate-800 text-slate-500 border-slate-800/80');
+
+                html += `
+                    <button type="button" onclick="seleccionarDiaCalendarioFacturas('${iso}')" title="${cnt > 0 ? `${cnt} doc(s) • $${mnt.toFixed(2)}` : 'Sin documentos este día'}" class="border rounded-xl py-1.5 px-1 flex flex-col items-center justify-center transition-all cursor-pointer ${cls}">
+                        <span class="text-xs leading-none">${dia}</span>
+                        ${cnt > 0 ? `<span class="mt-1 px-1.5 py-0.2 rounded-full text-[9px] leading-tight ${esSel ? 'bg-slate-950/20 text-slate-950' : 'bg-emerald-500/25 text-emerald-300'}">${cnt}</span>` : '<span class="mt-1 h-3"></span>'}
+                    </button>`;
+            }
+            grid.innerHTML = html;
+        }
+
+        function cambiarPeriodoFiltroFacturasCcf() {
+            const val = document.getElementById('selectFiltroPeriodoFacturaCcf')?.value || 'todos';
+            const toggleVis = (id, show) => {
+                const el = document.getElementById(id);
+                if (el) el.classList.toggle('hidden', !show);
+            };
+            toggleVis('wrapFiltroDiaFacturaCcf', val === 'dia');
+            toggleVis('wrapFiltroMesFacturaCcf', val === 'mes');
+            toggleVis('wrapFiltroAnioFacturaCcf', val === 'anio');
+            toggleVis('contenedorFechasPersonalizadasFacturasCcf', val === 'personalizado');
+
+            if (val === 'dia') {
+                const inp = document.getElementById('inputFiltroDiaFacturaCcf');
+                if (inp && !inp.value) inp.value = new Date().toISOString().split('T')[0];
+            } else if (val === 'mes') {
+                const inp = document.getElementById('inputFiltroMesFacturaCcf');
+                if (inp && !inp.value) inp.value = `${calFacturasAnioActual}-${String(calFacturasMesActual + 1).padStart(2, '0')}`;
+            }
+
             filtrarTablaFacturasCcf();
         }
 
         function limpiarFiltrosFacturasCcf() {
-            ['inputBuscarTextoFacturasCcf', 'inputFechaDesdeFacturaCcf', 'inputFechaHastaFacturaCcf'].forEach(id => {
+            ['inputBuscarTextoFacturasCcf', 'inputFechaDesdeFacturaCcf', 'inputFechaHastaFacturaCcf', 'inputFiltroDiaFacturaCcf', 'inputFiltroMesFacturaCcf'].forEach(id => {
                 const el = document.getElementById(id); if (el) el.value = '';
             });
             ['selectFiltroTipoFacturaCcf', 'selectFiltroOrigenFacturaCcf', 'selectFiltroEstadoPagoFacturaCcf', 'selectFiltroPdfFacturaCcf', 'selectFiltroPeriodoFacturaCcf'].forEach(id => {
                 const el = document.getElementById(id); if (el) el.value = 'todos';
             });
-            const cont = document.getElementById('contenedorFechasPersonalizadasFacturasCcf');
-            if (cont) cont.classList.add('hidden');
-            filtrarTablaFacturasCcf();
+            cambiarPeriodoFiltroFacturasCcf();
+            renderCalendarioFacturas();
         }
 
         function filtrarTablaFacturasCcf() {
@@ -17226,6 +17601,27 @@ Si ahorita estás cotizando alguna obra, ampliación o necesitas reabastecer hie
             const ayer = new Date(hoy); ayer.setDate(hoy.getDate() - 1);
             const ayerISO = ayer.toISOString().split('T')[0];
             const mesISO = hoyISO.substring(0, 7);
+
+            const fDia = document.getElementById('inputFiltroDiaFacturaCcf')?.value || '';
+            const fMes = document.getElementById('inputFiltroMesFacturaCcf')?.value || '';
+            const fAnio = document.getElementById('selectFiltroAnioFacturaCcf')?.value || '';
+
+            const badgeFecha = document.getElementById('badgeFiltroFechaActivoFacturas');
+            if (badgeFecha) {
+                let txtBadge = '';
+                if (fPeriodo === 'hoy') txtBadge = '📅 Hoy';
+                else if (fPeriodo === 'ayer') txtBadge = '📅 Ayer';
+                else if (fPeriodo === 'dia' && fDia) txtBadge = `📅 Día: ${formatearFechaDisplay(fDia)}`;
+                else if (fPeriodo === 'mes' && fMes) txtBadge = `📅 Mes: ${fMes}`;
+                else if (fPeriodo === 'anio' && fAnio) txtBadge = `📅 Año: ${fAnio}`;
+                else if (fPeriodo === 'personalizado' && (fDesde || fHasta)) txtBadge = `📅 ${fDesde || '...'} → ${fHasta || '...'}`;
+                if (txtBadge) {
+                    badgeFecha.textContent = txtBadge;
+                    badgeFecha.classList.remove('hidden');
+                } else {
+                    badgeFecha.classList.add('hidden');
+                }
+            }
 
             const filtrados = todosDocs.filter(d => {
                 if (txt) {
@@ -17251,7 +17647,9 @@ Si ahorita estás cotizando alguna obra, ampliación o necesitas reabastecer hie
                     const fDoc = (d.fecha || '').split('T')[0];
                     if (fPeriodo === 'hoy' && fDoc !== hoyISO) return false;
                     if (fPeriodo === 'ayer' && fDoc !== ayerISO) return false;
-                    if (fPeriodo === 'mes_actual' && !fDoc.startsWith(mesISO)) return false;
+                    if (fPeriodo === 'dia' && fDia && fDoc !== fDia) return false;
+                    if (fPeriodo === 'mes' && fMes && !fDoc.startsWith(fMes)) return false;
+                    if (fPeriodo === 'anio' && fAnio && !fDoc.startsWith(fAnio)) return false;
                     if (fPeriodo === 'personalizado') {
                         if (fDesde && fDoc < fDesde) return false;
                         if (fHasta && fDoc > fHasta) return false;
@@ -17803,6 +18201,392 @@ Si ahorita estás cotizando alguna obra, ampliación o necesitas reabastecer hie
 
         // Ejecutar inmediatamente para configurar clases y atributos al cargar el DOM
         aplicarModoDispositivo();
+
+        // ==========================================
+        // ASISTENTE IA FERROGAR (CONSULTAS EN VIVO + WHATSAPP A CLIENTES + GEMINI OPCIONAL)
+        // ==========================================
+        let historialMensajesIA = [];
+        let _iaMensajeIdSeq = 0;
+
+        function mostrarBotonAsistenteIASiLogueado() {
+            const btn = document.getElementById('btnAbrirAsistenteIA');
+            const dash = document.getElementById('adminDashboard');
+            if (!btn || !dash) return;
+            if (!dash.classList.contains('hidden')) btn.classList.remove('hidden');
+            else btn.classList.add('hidden');
+        }
+
+        (function initObserverBotonIA() {
+            const dash = document.getElementById('adminDashboard');
+            if (!dash || typeof MutationObserver === 'undefined') return;
+            const obs = new MutationObserver(mostrarBotonAsistenteIASiLogueado);
+            obs.observe(dash, { attributes: true, attributeFilter: ['class'] });
+            mostrarBotonAsistenteIASiLogueado();
+        })();
+
+        function togglePanelAsistenteIA() {
+            const panel = document.getElementById('panelAsistenteIA');
+            if (!panel) return;
+            panel.classList.toggle('hidden');
+            if (!panel.classList.contains('hidden')) {
+                const cont = document.getElementById('mensajesChatIA');
+                if (cont && cont.children.length === 0) {
+                    agregarBurbujaIA('bot', `¡Hola! Soy el <strong>Asistente IA de Ferretería Ferrogar</strong>.<br><br>Puedes preguntarme cosas como:<br>• <em>"Resumen general"</em> o <em>"¿Cuánto vendimos este mes?"</em><br>• <em>"Top 10 mejores clientes"</em><br>• <em>"Clientes inactivos para enviar mensaje"</em><br>• <em>"Envía un mensaje a [nombre del cliente] sobre [tema]"</em><br>• <em>"Busca la factura 13841"</em> o <em>"CCF 815"</em><br>• <em>"Productos más vendidos"</em> o <em>"Producto clavo"</em>`);
+                }
+                document.getElementById('inputMensajeChatIA')?.focus();
+            }
+        }
+
+        function toggleConfigGeminiIA() {
+            const p = document.getElementById('panelConfigGeminiIA');
+            if (!p) return;
+            p.classList.toggle('hidden');
+            if (!p.classList.contains('hidden')) {
+                const inp = document.getElementById('inputGeminiApiKeyIA');
+                if (inp) inp.value = localStorage.getItem('fg_gemini_api_key_v1') || '';
+            }
+        }
+
+        function guardarGeminiApiKeyIA() {
+            const val = (document.getElementById('inputGeminiApiKeyIA')?.value || '').trim();
+            try {
+                if (val) localStorage.setItem('fg_gemini_api_key_v1', val);
+                else localStorage.removeItem('fg_gemini_api_key_v1');
+            } catch (e) {}
+            toggleConfigGeminiIA();
+            showToast('Asistente IA', val ? 'Gemini API Key guardada correctamente.' : 'Gemini API Key eliminada (modo local activo).', 'success');
+        }
+
+        function limpiarChatIA() {
+            historialMensajesIA = [];
+            const cont = document.getElementById('mensajesChatIA');
+            if (cont) cont.innerHTML = '';
+            agregarBurbujaIA('bot', 'Conversación reiniciada. ¿Qué deseas consultar o a qué cliente quieres escribirle?');
+        }
+
+        function agregarBurbujaIA(rol, htmlContent) {
+            const cont = document.getElementById('mensajesChatIA');
+            if (!cont) return null;
+            const id = 'ia_msg_' + (++_iaMensajeIdSeq);
+            const wrap = document.createElement('div');
+            wrap.id = id;
+            wrap.className = rol === 'user' ? 'flex justify-end' : 'flex justify-start';
+            wrap.innerHTML = rol === 'user'
+                ? `<div class="max-w-[85%] bg-indigo-600 text-white px-3.5 py-2 rounded-2xl rounded-br-sm shadow">${htmlContent}</div>`
+                : `<div class="max-w-[92%] bg-slate-800/90 border border-slate-700/80 text-slate-200 px-3.5 py-2.5 rounded-2xl rounded-bl-sm shadow leading-relaxed">${htmlContent}</div>`;
+            cont.appendChild(wrap);
+            cont.scrollTop = cont.scrollHeight;
+            return id;
+        }
+
+        function enviarConsultaRapidaIA(texto) {
+            const inp = document.getElementById('inputMensajeChatIA');
+            if (inp) inp.value = texto;
+            enviarMensajeChatIA({ preventDefault: () => {} });
+        }
+
+        function construirResumenClientesIA() {
+            const docs = (typeof obtenerTodasLasFacturasGlobales === 'function') ? obtenerTodasLasFacturasGlobales() : [];
+            const mapa = {};
+            const hoyTs = Date.now();
+            docs.forEach(d => {
+                const nom = String(d.cliente || '').trim();
+                if (!nom || nom.toLowerCase() === 'consumidor final') return;
+                const k = normalizarTextoClave(nom);
+                if (!k) return;
+                if (!mapa[k]) {
+                    const cat = (Array.isArray(catalogoClientes) ? catalogoClientes : []).find(c => normalizarTextoClave(c.nombre) === k);
+                    mapa[k] = {
+                        nombre: cat ? cat.nombre : nom,
+                        telefono: (cat && cat.telefono) ? cat.telefono : (d.telefonoCliente || ''),
+                        direccion: (cat && cat.direccion) ? cat.direccion : (d.destino || ''),
+                        total: 0,
+                        docs: 0,
+                        ultimaFecha: '',
+                        ultimoTs: 0,
+                        productos: []
+                    };
+                }
+                mapa[k].total += Number(d.monto) || 0;
+                mapa[k].docs += 1;
+                if (d.telefonoCliente && !mapa[k].telefono) mapa[k].telefono = d.telefonoCliente;
+                if (d.fecha && d.fecha > mapa[k].ultimaFecha) {
+                    mapa[k].ultimaFecha = d.fecha;
+                    const dt = new Date(d.fecha + 'T12:00:00');
+                    if (!isNaN(dt)) mapa[k].ultimoTs = dt.getTime();
+                }
+                if (d.descripcion && mapa[k].productos.length < 3) mapa[k].productos.push(d.descripcion);
+            });
+            (Array.isArray(catalogoClientes) ? catalogoClientes : []).forEach(c => {
+                const k = normalizarTextoClave(c.nombre);
+                if (k && !mapa[k]) {
+                    mapa[k] = { nombre: c.nombre, telefono: c.telefono || '', direccion: c.direccion || '', total: 0, docs: 0, ultimaFecha: '', ultimoTs: 0, productos: [] };
+                }
+            });
+            return Object.values(mapa).map(c => {
+                c.diasSinComprar = c.ultimoTs > 0 ? Math.max(0, Math.floor((hoyTs - c.ultimoTs) / 86400000)) : 999;
+                return c;
+            });
+        }
+
+        function enviarWhatsAppDesdeIA(textareaId, phoneClean, nombreCliente) {
+            const ta = document.getElementById(textareaId);
+            const msg = (ta ? ta.value : '').trim();
+            if (!msg) return;
+            const url = `https://wa.me/${phoneClean}?text=${encodeURIComponent(msg)}`;
+            window.open(url, '_blank', 'noopener,noreferrer');
+            showToast('WhatsApp Listo', `Abriendo chat con ${nombreCliente}...`, 'success');
+        }
+
+        async function enviarMensajeChatIA(e) {
+            if (e && typeof e.preventDefault === 'function') e.preventDefault();
+            const inp = document.getElementById('inputMensajeChatIA');
+            const texto = (inp?.value || '').trim();
+            if (!texto) return;
+            if (inp) inp.value = '';
+
+            agregarBurbujaIA('user', escTxtDrive(texto));
+            const q = texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            const docs = (typeof obtenerTodasLasFacturasGlobales === 'function') ? obtenerTodasLasFacturasGlobales() : [];
+            const clientes = construirResumenClientesIA();
+
+            // 1. ENVIAR MENSAJE / WHATSAPP A CLIENTES
+            if (/(envia|enviar|manda|mandar|escribe|escribir|whatsapp|mensaje|saluda|saludar|cobra|cobrar)/.test(q)) {
+                if (/(inactivo|riesgo|seguimiento|no han comprado)/.test(q)) {
+                    const inactivos = clientes.filter(c => c.docs > 0 && c.diasSinComprar >= 15).sort((a, b) => b.total - a.total).slice(0, 8);
+                    if (inactivos.length === 0) {
+                        agregarBurbujaIA('bot', 'No encontré clientes inactivos (más de 15 días sin comprar) en este momento.');
+                        return;
+                    }
+                    let html = `<strong>⚠️ Clientes para seguimiento (${inactivos.length} principales):</strong><div class="mt-2 space-y-2">`;
+                    inactivos.forEach(c => {
+                        const telLimpio = limpiarTelefonoWhatsApp((c.telefono || '').split(/[\/,|;]/)[0]);
+                        const msgAuto = `¡Hola ${c.nombre}! Le saludamos de Ferretería Ferrogar S.A. de C.V. Queríamos saber si necesita materiales o cotización para su próximo proyecto. ¡Estamos a la orden!`;
+                        const btnWa = telLimpio.length >= 8
+                            ? `<a href="https://wa.me/${telLimpio}?text=${encodeURIComponent(msgAuto)}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold inline-flex items-center gap-1"><i class="fa-brands fa-whatsapp"></i> Enviar</a>`
+                            : `<span class="text-[10px] text-slate-500">Sin teléfono</span>`;
+                        html += `<div class="p-2 rounded-xl bg-slate-900/90 border border-slate-700/70 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="font-bold text-slate-100 truncate">${escTxtDrive(c.nombre)}</div>
+                                <div class="text-[10px] text-amber-300">${c.diasSinComprar} días sin comprar • Total: $${c.total.toFixed(2)}</div>
+                            </div>
+                            ${btnWa}
+                        </div>`;
+                    });
+                    html += `</div>`;
+                    agregarBurbujaIA('bot', html);
+                    return;
+                }
+
+                const textoSinVerbos = q.replace(/(envia|enviar|manda|mandar|escribele|escribirle|escribe|escribir|whatsapp|un mensaje|mensaje|saluda|saludar|cobrar|cobra|por favor|al cliente|a la empresa|a|al|para)/g, ' ').replace(/\s+/g, ' ').trim();
+                const partesSobre = texto.split(/\s+(?:sobre|diciendo|que|para|por)\s+/i);
+                const temaCustom = partesSobre.length > 1 ? partesSobre.slice(1).join(' ').trim() : '';
+
+                const matchCli = clientes.find(c => {
+                    const cn = normalizarTextoClave(c.nombre);
+                    const tokens = textoSinVerbos.split(' ').filter(t => t.length >= 3);
+                    return tokens.length > 0 && tokens.some(t => cn.includes(t));
+                });
+
+                if (matchCli) {
+                    const telPrimero = (matchCli.telefono || '').split(/[\/,|;]/)[0] || '';
+                    const telLimpio = limpiarTelefonoWhatsApp(telPrimero);
+                    const borrador = temaCustom
+                        ? `¡Hola ${matchCli.nombre}! Le saludamos de Ferretería Ferrogar S.A. de C.V. Le escribimos respecto a ${temaCustom}. Quedamos a sus órdenes.`
+                        : `¡Hola ${matchCli.nombre}! Le saludamos de Ferretería Ferrogar S.A. de C.V. Agradecemos su preferencia y quedamos a la orden para cualquier pedido o cotización que necesite.`;
+                    const taId = 'ia_wa_ta_' + (++_iaMensajeIdSeq);
+                    const encNom = encodeURIComponent(matchCli.nombre);
+
+                    if (telLimpio.length >= 8) {
+                        agregarBurbujaIA('bot', `
+                            <div class="space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <strong class="text-emerald-300"><i class="fa-brands fa-whatsapp mr-1"></i> Mensaje listo para ${escTxtDrive(matchCli.nombre)}</strong>
+                                    <span class="text-[10px] font-mono text-slate-400">+${telLimpio}</span>
+                                </div>
+                                <textarea id="${taId}" rows="3" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-400">${escTxtDrive(borrador)}</textarea>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <button type="button" onclick="enviarWhatsAppDesdeIA('${taId}', '${telLimpio}', '${escTxtDrive(matchCli.nombre)}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer">
+                                        <i class="fa-brands fa-whatsapp"></i> Abrir y Enviar en WhatsApp
+                                    </button>
+                                    <button type="button" onclick="abrirModalExpedienteCliente('${encNom}')" class="px-2.5 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 text-[11px] font-semibold cursor-pointer">
+                                        Ver Expediente
+                                    </button>
+                                </div>
+                            </div>`);
+                    } else {
+                        agregarBurbujaIA('bot', `Encontré a <strong>${escTxtDrive(matchCli.nombre)}</strong>, pero aún no tiene número de teléfono guardado.<br><button type="button" onclick="abrirModalExpedienteCliente('${encNom}')" class="mt-2 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-[11px] cursor-pointer">Abrir ficha para agregar teléfono</button>`);
+                    }
+                    return;
+                } else {
+                    agregarBurbujaIA('bot', 'Indícame el nombre del cliente al que deseas escribirle, por ejemplo:<br><em>"Envía un mensaje a Marvin sobre cotización de cemento"</em> o pulsa el chip <strong>⚠️ Inactivos + WhatsApp</strong>.');
+                    return;
+                }
+            }
+
+            // 2. BUSCAR FACTURA O CCF POR NÚMERO
+            const mFact = q.match(/(?:factura|fact|fac|ccf|credito|documento)[\s#-]*(\d{1,12})/);
+            if (mFact) {
+                const num = mFact[1].replace(/^0+/, '') || mFact[1];
+                const hallados = docs.filter(d => String(d.factura || '').replace(/^0+/, '').includes(num) || String(d.numeroControl || '').includes(num)).slice(0, 5);
+                if (hallados.length > 0) {
+                    let html = `<strong>📄 Documentos encontrados con #${num}:</strong><div class="mt-2 space-y-2">`;
+                    hallados.forEach(d => {
+                        const encF = encodeURIComponent(d.factura);
+                        html += `<div class="p-2 rounded-xl bg-slate-900 border border-slate-700/80 space-y-1">
+                            <div class="flex items-center justify-between">
+                                <span class="font-mono font-bold text-cyan-300">${escTxtDrive(d.factura)}</span>
+                                <span class="font-mono font-black text-emerald-400">$${d.monto.toFixed(2)}</span>
+                            </div>
+                            <div class="text-[11px] text-slate-200">${escTxtDrive(d.cliente)} • ${formatearFechaDisplay(d.fecha)}</div>
+                            <div class="text-[10px] text-slate-400 truncate">${escTxtDrive(d.descripcion || 'Sin detalle')}</div>
+                            <div class="flex gap-1.5 pt-1">
+                                <button type="button" onclick="abrirModalPrevisualizarFactura('${encF}')" class="px-2 py-1 rounded-lg bg-blue-600/25 hover:bg-blue-600/40 text-blue-300 border border-blue-500/30 text-[10px] font-bold cursor-pointer">Ver Hoja</button>
+                                ${d.drivePdfUrl ? `<a href="${d.drivePdfUrl}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-rose-600/25 hover:bg-rose-600/40 text-rose-300 border border-rose-500/30 text-[10px] font-bold">Abrir PDF</a>` : ''}
+                            </div>
+                        </div>`;
+                    });
+                    html += `</div>`;
+                    agregarBurbujaIA('bot', html);
+                    return;
+                }
+            }
+
+            // 3. TOP CLIENTES
+            if (/(top|mejores|mejor cliente|mas compra|principales clientes)/.test(q)) {
+                const top = [...clientes].filter(c => c.total > 0).sort((a, b) => b.total - a.total).slice(0, 10);
+                if (top.length === 0) {
+                    agregarBurbujaIA('bot', 'Aún no hay compras registradas para calcular el Top de clientes.');
+                    return;
+                }
+                let html = `<strong>🏆 Top ${top.length} Mejores Clientes:</strong><div class="mt-2 space-y-1.5">`;
+                top.forEach((c, idx) => {
+                    const enc = encodeURIComponent(c.nombre);
+                    html += `<div class="flex items-center justify-between gap-2 p-1.5 rounded-lg bg-slate-900/80 border border-slate-800">
+                        <button type="button" onclick="abrirModalExpedienteCliente('${enc}')" class="text-left text-slate-100 hover:text-cyan-300 font-semibold truncate cursor-pointer">${idx + 1}. ${escTxtDrive(c.nombre)} <span class="text-[10px] text-slate-400">(${c.docs} docs)</span></button>
+                        <span class="font-mono font-bold text-emerald-400 shrink-0">$${c.total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    </div>`;
+                });
+                html += `</div>`;
+                agregarBurbujaIA('bot', html);
+                return;
+            }
+
+            // 4. TOP PRODUCTOS / BUSCAR PRODUCTO
+            if (/(producto|productos|mas vendido|vendidos|material|catalogo|sin costo)/.test(q)) {
+                const statsProd = (typeof construirCatalogoProductosJsonReal === 'function') ? construirCatalogoProductosJsonReal() : null;
+                const listaP = (statsProd && Array.isArray(statsProd.productos)) ? statsProd.productos : [];
+                if (listaP.length === 0) {
+                    agregarBurbujaIA('bot', 'Aún no hay productos extraídos desde JSON.');
+                    return;
+                }
+                const mBusqP = q.match(/(?:producto|buscar|precio de|cuanto se vendio de)\s+([a-z0-9\s\/\-]{3,})/);
+                let elegidos = [];
+                let tituloP = '📦 Top 8 Productos Más Vendidos:';
+                if (q.includes('sin costo')) {
+                    elegidos = listaP.filter(p => p.costoSinIva === null || p.costoSinIva === undefined).slice(0, 8);
+                    tituloP = '⚠️ Productos Pendientes de Costo:';
+                } else if (mBusqP && !/(mas vendido|vendidos|top|sin costo)/.test(mBusqP[1])) {
+                    const term = mBusqP[1].trim();
+                    elegidos = listaP.filter(p => normalizarTextoClave(p.nombre + ' ' + (p.codigo || '')).includes(normalizarTextoClave(term))).slice(0, 8);
+                    tituloP = `🔎 Productos que coinciden con "${escTxtDrive(term)}":`;
+                } else {
+                    elegidos = [...listaP].sort((a, b) => (b.montoTotalConIva || 0) - (a.montoTotalConIva || 0)).slice(0, 8);
+                }
+                if (elegidos.length === 0) {
+                    agregarBurbujaIA('bot', 'No encontré productos con ese criterio.');
+                    return;
+                }
+                let html = `<strong>${tituloP}</strong><div class="mt-2 space-y-1.5">`;
+                elegidos.forEach(p => {
+                    html += `<div class="p-1.5 rounded-lg bg-slate-900/80 border border-slate-800 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="font-semibold text-slate-100 truncate">${escTxtDrive(p.nombre)}</div>
+                            <div class="text-[10px] text-slate-400">${(p.unidadesVendidas || 0).toFixed(0)} uds • Últ. precio: $${(p.ultimoPrecioConIva || 0).toFixed(2)}</div>
+                        </div>
+                        <span class="font-mono font-bold text-amber-300 shrink-0">$${(p.montoTotalConIva || 0).toFixed(2)}</span>
+                    </div>`;
+                });
+                html += `</div>`;
+                agregarBurbujaIA('bot', html);
+                return;
+            }
+
+            // 5. RESUMEN GENERAL / VENTAS HOY / ESTE MES
+            if (/(resumen|cuanto vendimos|ventas|total|estadistica|hoy|este mes|cuantas facturas)/.test(q)) {
+                const hoyIso = new Date().toISOString().split('T')[0];
+                const mesIso = hoyIso.substring(0, 7);
+                const totalMonto = docs.reduce((a, b) => a + (b.monto || 0), 0);
+                const docsHoy = docs.filter(d => String(d.fecha || '').startsWith(hoyIso));
+                const montoHoy = docsHoy.reduce((a, b) => a + (b.monto || 0), 0);
+                const docsMes = docs.filter(d => String(d.fecha || '').startsWith(mesIso));
+                const montoMes = docsMes.reduce((a, b) => a + (b.monto || 0), 0);
+                const conPdf = docs.filter(d => !!d.drivePdfUrl).length;
+                const inactivos30 = clientes.filter(c => c.docs > 0 && c.diasSinComprar > 30).length;
+
+                agregarBurbujaIA('bot', `
+                    <strong>📊 Resumen en Vivo — Ferretería Ferrogar</strong>
+                    <div class="grid grid-cols-2 gap-2 mt-2">
+                        <div class="p-2 rounded-xl bg-slate-900 border border-slate-800"><span class="text-[10px] text-slate-400 block">Facturado Total</span><strong class="text-emerald-400 font-mono text-sm">$${totalMonto.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</strong></div>
+                        <div class="p-2 rounded-xl bg-slate-900 border border-slate-800"><span class="text-[10px] text-slate-400 block">Documentos DTE</span><strong class="text-cyan-300 font-mono text-sm">${docs.length} (${conPdf} PDF)</strong></div>
+                        <div class="p-2 rounded-xl bg-slate-900 border border-slate-800"><span class="text-[10px] text-slate-400 block">Este Mes (${docsMes.length})</span><strong class="text-blue-300 font-mono text-sm">$${montoMes.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</strong></div>
+                        <div class="p-2 rounded-xl bg-slate-900 border border-slate-800"><span class="text-[10px] text-slate-400 block">Hoy (${docsHoy.length})</span><strong class="text-amber-300 font-mono text-sm">$${montoHoy.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</strong></div>
+                    </div>
+                    <div class="mt-2 text-[11px] text-slate-300">👥 <strong>${clientes.length}</strong> clientes registrados • ⚠️ <strong>${inactivos30}</strong> inactivos (+30 días)</div>
+                `);
+                return;
+            }
+
+            // 6. BUSCAR CLIENTE ESPECÍFICO POR NOMBRE
+            const tokensBusq = q.replace(/(busca|buscar|cliente|datos de|informacion de|que ha comprado|historial de|quien es)/g, ' ').trim().split(/\s+/).filter(t => t.length >= 3);
+            if (tokensBusq.length > 0) {
+                const cliHit = clientes.find(c => tokensBusq.every(t => normalizarTextoClave(c.nombre).includes(t))) ||
+                               clientes.find(c => tokensBusq.some(t => normalizarTextoClave(c.nombre).includes(t)));
+                if (cliHit) {
+                    const enc = encodeURIComponent(cliHit.nombre);
+                    const telLimpio = limpiarTelefonoWhatsApp((cliHit.telefono || '').split(/[\/,|;]/)[0]);
+                    agregarBurbujaIA('bot', `
+                        <div class="space-y-1.5">
+                            <strong class="text-cyan-300 text-sm">${escTxtDrive(cliHit.nombre)}</strong>
+                            <div class="text-[11px] text-slate-300">💰 Total comprado: <strong class="text-emerald-400">$${cliHit.total.toFixed(2)}</strong> (${cliHit.docs} docs)</div>
+                            <div class="text-[11px] text-slate-300">📅 Última compra: <strong>${cliHit.ultimaFecha ? formatearFechaDisplay(cliHit.ultimaFecha) : 'Sin registro'}</strong></div>
+                            ${cliHit.telefono ? `<div class="text-[11px] text-slate-300">📞 Tel: <strong class="font-mono">${escTxtDrive(cliHit.telefono)}</strong></div>` : ''}
+                            <div class="flex flex-wrap gap-1.5 pt-1.5">
+                                <button type="button" onclick="abrirModalExpedienteCliente('${enc}')" class="px-2.5 py-1 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-bold cursor-pointer">Ver Expediente 360°</button>
+                                ${telLimpio.length >= 8 ? `<button type="button" onclick="enviarConsultaRapidaIA('Enviar mensaje a ${escTxtDrive(cliHit.nombre)}')" class="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold cursor-pointer"><i class="fa-brands fa-whatsapp mr-1"></i>Redactar WhatsApp</button>` : ''}
+                            </div>
+                        </div>`);
+                    return;
+                }
+            }
+
+            // 7. GEMINI API OPCIONAL PARA PREGUNTAS ABIERTAS
+            const apiKey = (localStorage.getItem('fg_gemini_api_key_v1') || '').trim();
+            if (apiKey) {
+                const loadId = agregarBurbujaIA('bot', '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Consultando a Gemini con tus datos...');
+                try {
+                    const topC = [...clientes].sort((a, b) => b.total - a.total).slice(0, 10).map(c => `${c.nombre}: $${c.total.toFixed(2)} (${c.docs} docs)`).join('; ');
+                    const contexto = `Eres el Asistente IA de Ferretería Ferrogar S.A. de C.V. (El Salvador). Datos actuales: ${docs.length} facturas/CCF, ${clientes.length} clientes, monto total $${docs.reduce((a,b)=>a+(b.monto||0),0).toFixed(2)}. Top clientes: ${topC}. Responde breve, claro y en español.`;
+                    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ contents: [{ parts: [{ text: contexto + '\n\nPregunta del usuario: ' + texto }] }] })
+                    });
+                    const j = await resp.json();
+                    const ans = j?.candidates?.[0]?.content?.parts?.[0]?.text || 'No obtuve respuesta de Gemini.';
+                    const el = document.getElementById(loadId);
+                    if (el) el.querySelector('div').innerHTML = escTxtDrive(ans).replace(/\n/g, '<br>');
+                    return;
+                } catch (errG) {
+                    const el = document.getElementById(loadId);
+                    if (el) el.querySelector('div').innerHTML = 'No pude conectar con Gemini. Verifica tu API Key.';
+                    return;
+                }
+            }
+
+            // 8. AYUDA AMIGABLE
+            agregarBurbujaIA('bot', `Puedo ayudarte con:<br>• <strong>"Resumen general"</strong> o <strong>"¿Cuánto vendimos este mes?"</strong><br>• <strong>"Top 10 clientes"</strong><br>• <strong>"Clientes inactivos para enviar mensaje"</strong><br>• <strong>"Envía un mensaje a [nombre] sobre [tema]"</strong><br>• <strong>"Factura 13841"</strong> o <strong>"CCF 815"</strong><br>• <strong>"Productos más vendidos"</strong><br><br><span class="text-[10px] text-slate-400">Tip: si quieres hacerme preguntas abiertas/creativas, toca el ícono de llave 🔑 arriba para agregar una Gemini API Key.</span>`);
+        }
     </script>
 </body>
 </html>
