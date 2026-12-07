@@ -3701,8 +3701,8 @@
 
             if (tab === 'clientes' && typeof actualizarModuloClientesCompleto === 'function') {
                 try { actualizarModuloClientesCompleto(); } catch (eC) { console.error('Error en Clientes:', eC); }
-            } else if (tab === 'productos' && typeof renderPestanaProductos === 'function') {
-                try { renderPestanaProductos(); } catch (eP) { console.error('Error en Productos:', eP); }
+            } else if (tab === 'productos' && typeof renderModuloProductosTab === 'function') {
+                try { renderModuloProductosTab(); } catch (eP) { console.error('Error en Productos:', eP); }
             } else if (tab === 'facturas' && typeof renderModuloFacturasCcf === 'function') {
                 try { renderModuloFacturasCcf(); } catch (eF) { console.error('Error en Facturas:', eF); }
             }
@@ -3744,7 +3744,7 @@
                 if (tabActiva === 'clientes') {
                     try { if (typeof actualizarModuloClientesCompleto === 'function') actualizarModuloClientesCompleto(); } catch (eC) { console.error('Error en Clientes:', eC); }
                 } else if (tabActiva === 'productos') {
-                    try { if (typeof renderPestanaProductos === 'function') renderPestanaProductos(); } catch (eP) { console.error('Error en Productos:', eP); }
+                    try { if (typeof renderModuloProductosTab === 'function') renderModuloProductosTab(); } catch (eP) { console.error('Error en Productos:', eP); }
                 } else if (tabActiva === 'facturas') {
                     try { if (typeof renderModuloFacturasCcf === 'function') renderModuloFacturasCcf(); } catch (eF) { console.error('Error en Facturas:', eF); }
                 }
@@ -3836,6 +3836,10 @@
                                     ventaGravada: Number(arr[4]) || 0,
                                     tributos: esCcfDoc ? ['20'] : null
                                 }));
+                                const ncMatch = String(item.numeroControl || '').match(/DTE-\d+-([A-Z0-9]{4})([A-Z0-9]{4})-/i);
+                                const codEstDet = item.codEstable || (ncMatch ? ncMatch[1] : '');
+                                const codPtoDet = item.codPuntoVenta || (ncMatch ? ncMatch[2] : '');
+                                const tipoEstDet = item.tipoEstablecimiento || (codEstDet.toUpperCase().startsWith('M') ? '02' : (codEstDet ? '01' : '02'));
                                 jsonObj = {
                                     identificacion: {
                                         tipoDte: esCcfDoc ? '03' : (tipoDoc === 'NC' ? '05' : (tipoDoc === 'FSE' ? '14' : '01')),
@@ -3845,7 +3849,11 @@
                                         horEmi: item.horaEmision || '',
                                         tipoMoneda: 'USD'
                                     },
-                                    emisor: emisorDefault,
+                                    emisor: Object.assign({}, emisorDefault, {
+                                        tipoEstablecimiento: tipoEstDet,
+                                        codEstable: codEstDet,
+                                        codPuntoVenta: codPtoDet
+                                    }),
                                     receptor: {
                                         nombre: clienteResuelto,
                                         nit: item.nitCliente || '',
@@ -4414,8 +4422,8 @@
 
                 // 4. Tipo de Establecimiento
                 const rawTipoEst = String(emisor.tipoEstablecimiento || ident.tipoEstablecimiento || rawObj.tipoEstablecimiento || '').trim();
-                if (rawTipoEst === '01') tipoEstablecimiento = 'Casa Matriz (01)';
-                else if (rawTipoEst === '02') tipoEstablecimiento = 'Sucursal (02)';
+                if (rawTipoEst === '01') tipoEstablecimiento = 'Sucursal / Agencia (01)';
+                else if (rawTipoEst === '02') tipoEstablecimiento = 'Casa Matriz (02)';
                 else if (rawTipoEst === '04') tipoEstablecimiento = 'Bodega (04)';
                 else if (rawTipoEst === '07') tipoEstablecimiento = 'Predio / Patio (07)';
                 else if (rawTipoEst) tipoEstablecimiento = rawTipoEst;
@@ -18600,8 +18608,7 @@ Si ahorita estás cotizando alguna obra, ampliación o necesitas reabastecer hie
 
             // 4. TOP PRODUCTOS / BUSCAR PRODUCTO
             if (/(producto|productos|mas vendido|vendidos|material|catalogo|sin costo)/.test(q)) {
-                const statsProd = (typeof construirCatalogoProductosJsonReal === 'function') ? construirCatalogoProductosJsonReal() : null;
-                const listaP = (statsProd && Array.isArray(statsProd.productos)) ? statsProd.productos : [];
+                const listaP = (typeof obtenerProductosEnriquecidosKpi === 'function') ? obtenerProductosEnriquecidosKpi() : [];
                 if (listaP.length === 0) {
                     agregarBurbujaIA('bot', 'Aún no hay productos extraídos desde JSON.');
                     return;
@@ -18610,14 +18617,14 @@ Si ahorita estás cotizando alguna obra, ampliación o necesitas reabastecer hie
                 let elegidos = [];
                 let tituloP = '📦 Top 8 Productos Más Vendidos:';
                 if (q.includes('sin costo')) {
-                    elegidos = listaP.filter(p => p.costoSinIva === null || p.costoSinIva === undefined).slice(0, 8);
+                    elegidos = listaP.filter(p => !p.tieneCosto).slice(0, 8);
                     tituloP = '⚠️ Productos Pendientes de Costo:';
                 } else if (mBusqP && !/(mas vendido|vendidos|top|sin costo)/.test(mBusqP[1])) {
                     const term = mBusqP[1].trim();
                     elegidos = listaP.filter(p => normalizarTextoClave(p.nombre + ' ' + (p.codigo || '')).includes(normalizarTextoClave(term))).slice(0, 8);
                     tituloP = `🔎 Productos que coinciden con "${escTxtDrive(term)}":`;
                 } else {
-                    elegidos = [...listaP].sort((a, b) => (b.montoTotalConIva || 0) - (a.montoTotalConIva || 0)).slice(0, 8);
+                    elegidos = [...listaP].sort((a, b) => (b.ventasConIva || b.monto || 0) - (a.ventasConIva || a.monto || 0)).slice(0, 8);
                 }
                 if (elegidos.length === 0) {
                     agregarBurbujaIA('bot', 'No encontré productos con ese criterio.');
@@ -18625,12 +18632,15 @@ Si ahorita estás cotizando alguna obra, ampliación o necesitas reabastecer hie
                 }
                 let html = `<strong>${tituloP}</strong><div class="mt-2 space-y-1.5">`;
                 elegidos.forEach(p => {
+                    const uds = Number(p.unidades || p.cantidad || 0);
+                    const ultP = Number(p.ultimoPrecioConIva || p.precioConIva || 0);
+                    const vTot = Number(p.ventasConIva || p.monto || 0);
                     html += `<div class="p-1.5 rounded-lg bg-slate-900/80 border border-slate-800 flex items-center justify-between gap-2">
                         <div class="min-w-0">
                             <div class="font-semibold text-slate-100 truncate">${escTxtDrive(p.nombre)}</div>
-                            <div class="text-[10px] text-slate-400">${(p.unidadesVendidas || 0).toFixed(0)} uds • Últ. precio: $${(p.ultimoPrecioConIva || 0).toFixed(2)}</div>
+                            <div class="text-[10px] text-slate-400">${uds.toFixed(0)} uds • Últ. precio: $${ultP.toFixed(2)}</div>
                         </div>
-                        <span class="font-mono font-bold text-amber-300 shrink-0">$${(p.montoTotalConIva || 0).toFixed(2)}</span>
+                        <span class="font-mono font-bold text-amber-300 shrink-0">$${vTot.toFixed(2)}</span>
                     </div>`;
                 });
                 html += `</div>`;
