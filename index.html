@@ -3734,7 +3734,7 @@
 
         function actualizarTodoAdmin() {
             const bFact = document.getElementById('badgeContadorFacturasCcf');
-            if (bFact) bFact.textContent = registrosGlobales.length;
+            if (bFact) bFact.textContent = (window.kpisGlobalesServidor && window.kpisGlobalesServidor.totalDocs) ? window.kpisGlobalesServidor.totalDocs.toLocaleString('en-US') : registrosGlobales.length;
             const bCli = document.getElementById('badgeContadorClientes');
             if (bCli && Array.isArray(catalogoClientes)) bCli.textContent = catalogoClientes.length;
 
@@ -3752,12 +3752,140 @@
         }
 
         // ==========================================
-        // CACHÉ INSTANTÁNEO EN INDEXEDDB + CARGA DELTA (?afterRow=N)
-        // Abre en <0.3s con todos tus datos guardados y solo baja lo NUEVO de Sheets
+        // ARRANQUE ULTRARRÁPIDO (fastBoot ~250 KB) + CACHÉ INDEXEDDB + BÚSQUEDA BAJO DEMANDA
+        // Jamás descarga 20+ MB de golpe: KPIs del 100% + clientes precalculados + últimas 250 facturas
         // ==========================================
         let cargandoDatosSheetsEnCurso = false;
         let ultimaFilaSincronizadaSheets = 0;
         let cacheLocalHidratada = false;
+        window.kpisGlobalesServidor = null;
+        window._clientesHistorialCargado = {};
+        window._versionDatosCache = 0;
+        window._cacheMetricasClientesObj = null;
+
+        function invalidarCacheMetricasClientes() {
+            window._versionDatosCache = (window._versionDatosCache || 0) + 1;
+            window._cacheMetricasClientesObj = null;
+        }
+
+        function fusionarRegistrosEnMemoria(nuevosItems) {
+            if (!Array.isArray(nuevosItems) || nuevosItems.length === 0) return 0;
+            const vistos = new Set();
+            registrosGlobales.forEach(r => {
+                const k = String(r.codigoGeneracion || r.factura || '').trim().toLowerCase();
+                if (k) vistos.add(k);
+            });
+            let agregados = 0;
+            let nextId = registrosGlobales.length + 1;
+            nuevosItems.forEach(item => {
+                const mapped = mapearRegistroDesdeSheets(item, nextId);
+                const k = String(mapped.codigoGeneracion || mapped.factura || '').trim().toLowerCase();
+                if (k && !vistos.has(k)) {
+                    vistos.add(k);
+                    registrosGlobales.push(mapped);
+                    nextId++;
+                    agregados++;
+                }
+            });
+            if (agregados > 0) invalidarCacheMetricasClientes();
+            return agregados;
+        }
+
+        async function cargarHistorialClienteBajoDemanda(nombreCliente) {
+            const norm = normalizarTextoClave(nombreCliente);
+            if (!norm || !scriptEndpoint || window._clientesHistorialCargado[norm]) return;
+            window._clientesHistorialCargado[norm] = 'loading';
+            try {
+                const sep = scriptEndpoint.includes('?') ? '&' : '?';
+                const url = `${scriptEndpoint}${sep}action=clientHistory&cliente=${encodeURIComponent(nombreCliente)}`;
+                const resp = await fetch(url, { redirect: 'follow' });
+                const data = await resp.json();
+                if (data && data.status === 'success' && Array.isArray(data.registros)) {
+                    window._clientesHistorialCargado[norm] = 'done';
+                    const added = fusionarRegistrosEnMemoria(data.registros);
+                    if (added > 0) {
+                        const modalExp = document.getElementById('modalExpedienteCliente');
+                        if (modalExp && !modalExp.classList.contains('hidden') && clienteExpedienteActual && normalizarTextoClave(clienteExpedienteActual.nombre) === norm) {
+                            abrirModalExpedienteCliente(encodeURIComponent(nombreCliente));
+                        }
+                    }
+                } else {
+                    delete window._clientesHistorialCargado[norm];
+                }
+            } catch (e) {
+                delete window._clientesHistorialCargado[norm];
+            }
+        }
+
+        let _timerBusquedaFacturasServer = null;
+        let _ultimosResultadosServidorFacturas = null;
+        let _totalCoincidenciasServidorFacturas = 0;
+
+        function dispararBusquedaFacturasServidor() {
+            if (!scriptEndpoint || !window.kpisGlobalesServidor) return;
+            clearTimeout(_timerBusquedaFacturasServer);
+
+            const txt = (document.getElementById('inputBuscarTextoFacturasCcf')?.value || '').trim();
+            const fTipo = document.getElementById('selectFiltroTipoFacturaCcf')?.value || 'todos';
+            const fOrigen = document.getElementById('selectFiltroOrigenFacturaCcf')?.value || 'todos';
+            const fPago = document.getElementById('selectFiltroEstadoPagoFacturaCcf')?.value || 'todos';
+            const fPdf = document.getElementById('selectFiltroPdfFacturaCcf')?.value || 'todos';
+            const fPeriodo = document.getElementById('selectFiltroPeriodoFacturaCcf')?.value || 'todos';
+            const fDia = document.getElementById('inputFiltroDiaFacturaCcf')?.value || '';
+            const fMes = document.getElementById('inputFiltroMesFacturaCcf')?.value || '';
+            const fAnio = document.getElementById('selectFiltroAnioFacturaCcf')?.value || '';
+            const fDesde = document.getElementById('inputFechaDesdeFacturaCcf')?.value || '';
+            const fHasta = document.getElementById('inputFechaHastaFacturaCcf')?.value || '';
+
+            const hayFiltro = !!(txt || fTipo !== 'todos' || fOrigen !== 'todos' || fPago !== 'todos' || fPdf !== 'todos' || fPeriodo !== 'todos');
+            if (!hayFiltro) {
+                _ultimosResultadosServidorFacturas = null;
+                _totalCoincidenciasServidorFacturas = 0;
+                return;
+            }
+
+            _timerBusquedaFacturasServer = setTimeout(async () => {
+                const lbl = document.getElementById('labelContadorResultadosFacturasCcf');
+                if (lbl) lbl.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-cyan-400 mr-1"></i> Buscando en todo Google Sheets...';
+
+                try {
+                    const hoy = new Date();
+                    const hoyISO = hoy.toISOString().split('T')[0];
+                    const ayer = new Date(hoy); ayer.setDate(hoy.getDate() - 1);
+                    const ayerISO = ayer.toISOString().split('T')[0];
+
+                    const qs = new URLSearchParams();
+                    qs.set('action', 'searchFacturas');
+                    qs.set('limit', '250');
+                    if (txt) qs.set('q', txt);
+                    if (fTipo !== 'todos') qs.set('tipo', fTipo);
+                    if (fOrigen !== 'todos') qs.set('origen', fOrigen);
+                    if (fPago !== 'todos') qs.set('pago', fPago);
+                    if (fPdf !== 'todos') qs.set('pdf', fPdf);
+                    if (fPeriodo === 'hoy') qs.set('dia', hoyISO);
+                    else if (fPeriodo === 'ayer') qs.set('dia', ayerISO);
+                    else if (fPeriodo === 'dia' && fDia) qs.set('dia', fDia);
+                    else if (fPeriodo === 'mes' && fMes) qs.set('mes', fMes);
+                    else if (fPeriodo === 'anio' && fAnio) qs.set('anio', fAnio);
+                    else if (fPeriodo === 'personalizado') {
+                        if (fDesde) qs.set('desde', fDesde);
+                        if (fHasta) qs.set('hasta', fHasta);
+                    }
+
+                    const sep = scriptEndpoint.includes('?') ? '&' : '?';
+                    const resp = await fetch(`${scriptEndpoint}${sep}${qs.toString()}`, { redirect: 'follow' });
+                    const res = await resp.json();
+                    if (res && res.status === 'success' && Array.isArray(res.registros)) {
+                        fusionarRegistrosEnMemoria(res.registros);
+                        _ultimosResultadosServidorFacturas = res.registros.map((it, idx) => mapearRegistroDesdeSheets(it, idx + 1));
+                        _totalCoincidenciasServidorFacturas = Number(res.totalCoincidencias) || _ultimosResultadosServidorFacturas.length;
+                        filtrarTablaFacturasCcf(true);
+                    }
+                } catch (errS) {
+                    console.warn('Error búsqueda bajo demanda:', errS);
+                }
+            }, 380);
+        }
 
         function abrirCacheDBFerrogar() {
             return new Promise((resolve) => {
@@ -3916,35 +4044,35 @@
                 try {
                     const snap = await leerSnapshotCacheLocal();
                     if (snap && snap.endpoint === scriptEndpoint && Array.isArray(snap.registros) && snap.registros.length > 0) {
+                        if (snap.kpis) window.kpisGlobalesServidor = snap.kpis;
                         registrosGlobales = snap.registros;
                         if (Array.isArray(snap.clientes) && snap.clientes.length > 0) catalogoClientes = snap.clientes;
                         ultimaFilaSincronizadaSheets = Number(snap.totalRows) || snap.registros.length;
-                        if (typeof sincronizarCatalogoClientesDesdeRegistros === 'function') sincronizarCatalogoClientesDesdeRegistros(true);
+                        invalidarCacheMetricasClientes();
                         actualizarTodoAdmin();
                     }
                 } catch (eCache) {}
             }
 
-            const usarDelta = (ultimaFilaSincronizadaSheets > 0 && registrosGlobales.length > 0);
             if (!silent && logueado) {
                 actualizarBarraCargaSheets(
                     true,
-                    22,
-                    usarDelta ? 'Buscando solo facturas nuevas...' : 'Consultando Google Sheets...',
-                    usarDelta ? `Ya tienes ${registrosGlobales.length} documentos en caché instantáneo. Verificando novedades...` : 'Descargando base de datos compacta...'
+                    25,
+                    'Cargando KPIs y datos recientes...',
+                    'Modo ultrarrápido activo (solo lo esencial, sin congelar la página)...'
                 );
             }
 
             let data = null;
             try {
                 const sep = scriptEndpoint.includes('?') ? '&' : '?';
-                const fetchUrl = usarDelta ? `${scriptEndpoint}${sep}afterRow=${ultimaFilaSincronizadaSheets}` : scriptEndpoint;
+                const fetchUrl = `${scriptEndpoint}${sep}action=fastBoot`;
                 const response = await fetch(fetchUrl, { redirect: 'follow' });
                 if (!response.ok) {
                     throw new Error(`HTTP ${response.status} al consultar Google Sheets`);
                 }
                 if (!silent && logueado) {
-                    actualizarBarraCargaSheets(true, 60, 'Recibiendo datos...', usarDelta ? 'Aplicando novedades...' : 'Leyendo respuesta de Google Sheets...');
+                    actualizarBarraCargaSheets(true, 65, 'Recibiendo KPIs y clientes...', 'Preparando vista instantánea...');
                 }
                 const rawText = await response.text();
                 try {
@@ -3973,31 +4101,19 @@
                 }
 
                 if (data && data.status === 'success') {
+                    if (data.kpis) window.kpisGlobalesServidor = data.kpis;
                     const nuevasRec = Array.isArray(data.registros) ? data.registros : [];
                     if (!silent && logueado) {
-                        actualizarBarraCargaSheets(true, 85, data.isDelta ? `Agregando ${nuevasRec.length} documentos nuevos...` : `Procesando ${nuevasRec.length} documentos DTE...`, 'Actualizando vista sin trabar el navegador...');
+                        const totK = (data.kpis && data.kpis.totalDocs) ? data.kpis.totalDocs : nuevasRec.length;
+                        actualizarBarraCargaSheets(true, 88, `KPIs de ${totK.toLocaleString()} documentos listos...`, 'Actualizando vista sin trabar el navegador...');
                         await new Promise(r => setTimeout(r, 16));
                     }
 
-                    if (data.isDelta && usarDelta) {
-                        if (nuevasRec.length > 0) {
-                            const baseIdx = registrosGlobales.length + 1;
-                            const mappedNew = nuevasRec.map((item, idx) => mapearRegistroDesdeSheets(item, baseIdx + idx));
-                            registrosGlobales = registrosGlobales.concat(mappedNew);
-                        }
-                    } else if (Array.isArray(data.registros)) {
-                        registrosGlobales = nuevasRec.map((item, idx) => mapearRegistroDesdeSheets(item, idx + 1));
-                    }
-
+                    registrosGlobales = nuevasRec.map((item, idx) => mapearRegistroDesdeSheets(item, idx + 1));
                     ultimaFilaSincronizadaSheets = Number(data.totalRows) || registrosGlobales.length;
+                    invalidarCacheMetricasClientes();
 
-                    try {
-                        if (typeof sincronizarCatalogoClientesDesdeRegistros === 'function') {
-                            sincronizarCatalogoClientesDesdeRegistros(true);
-                        }
-                    } catch (eSyncCli) { console.warn('Aviso sincronizarCatalogoClientes:', eSyncCli); }
-
-                    // Importar CLIENTES desde hoja CLIENTES en O(N) con Map
+                    // Importar CLIENTES desde hoja CLIENTES en O(N) con Map (conservando serverStats!)
                     if (Array.isArray(data.clientes) && data.clientes.length > 0) {
                         const eliminadosSet = new Set();
                         try {
@@ -4031,8 +4147,9 @@
                                 if (nit && !ex.nit) ex.nit = nit;
                                 if (nrc && !ex.nrc) ex.nrc = nrc;
                                 if (giro && !ex.giro) ex.giro = giro;
+                                if (c.serverStats) ex.serverStats = c.serverStats;
                             } else {
-                                const nuevoC = { nombre: nom, telefono: tel, direccion: dir || 'Sin dirección registrada', correo: cor, nit: nit, nrc: nrc, giro: giro };
+                                const nuevoC = { nombre: nom, telefono: tel, direccion: dir || 'Sin dirección registrada', correo: cor, nit: nit, nrc: nrc, giro: giro, serverStats: c.serverStats || null };
                                 catalogoClientes.push(nuevoC);
                                 mapaCli.set(claveC, nuevoC);
                             }
@@ -4056,23 +4173,24 @@
                         }
                     }
 
-                    // Guardar snapshot en IndexedDB en segundo plano para aperturas instantáneas (<0.2s)
+                    // Guardar snapshot ligero en IndexedDB para aperturas en <0.2s
                     guardarSnapshotCacheLocal({
                         endpoint: scriptEndpoint,
                         totalRows: ultimaFilaSincronizadaSheets,
+                        kpis: window.kpisGlobalesServidor,
                         registros: registrosGlobales,
                         clientes: catalogoClientes,
                         updatedAt: Date.now()
                     }).catch(() => {});
 
+                    invalidarCacheMetricasClientes();
                     actualizarTodoAdmin();
                     if (!silent && logueado) {
-                        const msgRes = (data.isDelta && usarDelta)
-                            ? (nuevasRec.length > 0 ? `+${nuevasRec.length} nuevas • Total: ${registrosGlobales.length} docs` : `Al día (${registrosGlobales.length} docs • ${catalogoClientes.length} clientes)`)
-                            : `${registrosGlobales.length} facturas/CCF y ${catalogoClientes.length} clientes listos.`;
-                        actualizarBarraCargaSheets(true, 100, '¡Datos actualizados!', msgRes);
-                        setTimeout(() => actualizarBarraCargaSheets(false), 1600);
-                        showToast('Datos Actualizados', msgRes, 'success');
+                        const totDocs = (window.kpisGlobalesServidor && window.kpisGlobalesServidor.totalDocs) || registrosGlobales.length;
+                        const msgRes = `${totDocs.toLocaleString()} docs en base (KPIs 100%) • ${catalogoClientes.length.toLocaleString()} clientes • Últimas ${registrosGlobales.length} cargadas`;
+                        actualizarBarraCargaSheets(true, 100, '¡Listo sin trabar!', msgRes);
+                        setTimeout(() => actualizarBarraCargaSheets(false), 1800);
+                        showToast('Datos Listos', msgRes, 'success');
                     }
                 }
             } catch (errProc) {
@@ -9705,14 +9823,32 @@ Si ahorita estás cotizando alguna obra, ampliación o necesitas reabastecer hie
         }
 
         function calcularMetricasCompletasClientes() {
+            const cacheKey = `${registrosGlobales.length}:${catalogoClientes.length}:${window._versionDatosCache || 0}:${configRangosClientes.minExcelente}:${configRangosClientes.minBueno}`;
+            if (window._cacheMetricasClientesObj && window._cacheMetricasClientesObj.key === cacheKey) {
+                return window._cacheMetricasClientesObj.data;
+            }
             const seguimientoData = cargarSeguimientoClientesData();
             const hoy = new Date();
 
-            return catalogoClientes.map(c => {
+            // Pre-agrupar registrosGlobales en O(N) con Map (elimina el bucle O(N*M) de 20+ millones de iteraciones!)
+            const viajesPorClienteMap = new Map();
+            for (let i = 0; i < registrosGlobales.length; i++) {
+                const r = registrosGlobales[i];
+                if (!esViajeComercialEstudio(r)) continue;
+                const k = normalizarTextoClave(r.cliente);
+                if (!k) continue;
+                let arr = viajesPorClienteMap.get(k);
+                if (!arr) { arr = []; viajesPorClienteMap.set(k, arr); }
+                arr.push(r);
+            }
+
+            const resultadoMetricas = catalogoClientes.map(c => {
                 const normNom = normalizarTextoClave(c.nombre);
-                const viajesCli = registrosGlobales.filter(r => esViajeComercialEstudio(r) && normalizarTextoClave(r.cliente) === normNom);
-                const totalCompras = sumarMontoFacturadoUnico(viajesCli);
-                const totalViajes = viajesCli.length;
+                const viajesCli = viajesPorClienteMap.get(normNom) || [];
+                const stSrv = c.serverStats || null;
+                const localCompras = viajesCli.length > 0 ? sumarMontoFacturadoUnico(viajesCli) : 0;
+                const totalCompras = (stSrv && stSrv.totalCompras > localCompras) ? Number(stSrv.totalCompras) : localCompras;
+                const totalViajes = (stSrv && stSrv.totalViajes > viajesCli.length) ? Number(stSrv.totalViajes) : viajesCli.length;
 
                 // Rango y estrellas
                 let rango = 'Normal';
@@ -9849,6 +9985,8 @@ Si ahorita estás cotizando alguna obra, ampliación o necesitas reabastecer hie
                     ultimoContacto
                 };
             });
+            window._cacheMetricasClientesObj = { key: cacheKey, data: resultadoMetricas };
+            return resultadoMetricas;
         }
 
         function renderClientesTable() {
@@ -14811,6 +14949,7 @@ Si ahorita estás cotizando alguna obra, ampliación o necesitas reabastecer hie
                 cliente = { nombre: nombre, telefono: '', direccion: '' };
             }
             clienteExpedienteActual = cliente;
+            if (typeof cargarHistorialClienteBajoDemanda === 'function') { cargarHistorialClienteBajoDemanda(nombre); }
 
             // Obtener todos los viajes / compras registradas para este cliente
             const viajes = registrosGlobales.filter(r => r.cliente && normalizarTextoClave(r.cliente) === normNom && r.estado !== 'Cancelado');
@@ -17562,8 +17701,9 @@ Si ahorita estás cotizando alguna obra, ampliación o necesitas reabastecer hie
 
         function renderModuloFacturasCcf() {
             const todosDocs = obtenerTodasLasFacturasGlobales();
+            const kSrv = window.kpisGlobalesServidor;
             const badgeTab = document.getElementById('badgeContadorFacturasCcf');
-            if (badgeTab) badgeTab.textContent = todosDocs.length;
+            if (badgeTab) badgeTab.textContent = (kSrv && kSrv.totalDocs) ? kSrv.totalDocs.toLocaleString('en-US') : todosDocs.length;
 
             let totalFac = 0, totalCcf = 0, montoTotal = 0, conPdf = 0, creditoMonto = 0, creditoDocs = 0;
             todosDocs.forEach(d => {
@@ -17578,13 +17718,20 @@ Si ahorita estás cotizando alguna obra, ampliación o necesitas reabastecer hie
             });
 
             const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
-            setTxt('kpiFacturasCcfTotalDocs', todosDocs.length);
-            setTxt('kpiFacturasCcfTotalDetalle', `${totalFac} FAC • ${totalCcf} CCF`);
-            setTxt('kpiFacturasCcfMontoTotal', `$${montoTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
-            setTxt('kpiFacturasCcfConPdf', conPdf);
-            setTxt('kpiFacturasCcfPorcentajePdf', `${todosDocs.length > 0 ? Math.round((conPdf / todosDocs.length) * 100) : 0}%`);
-            setTxt('kpiFacturasCcfPorCobrarMonto', `$${creditoMonto.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
-            setTxt('kpiFacturasCcfPorCobrarDocs', `${creditoDocs} al crédito`);
+            const totD = (kSrv && kSrv.totalDocs) ? kSrv.totalDocs : todosDocs.length;
+            const tFac = (kSrv && kSrv.totalDocs) ? (kSrv.totalFac || 0) : totalFac;
+            const tCcf = (kSrv && kSrv.totalDocs) ? (kSrv.totalCcf || 0) : totalCcf;
+            const mTot = (kSrv && kSrv.totalDocs) ? (kSrv.montoTotal || 0) : montoTotal;
+            const cPdf = (kSrv && kSrv.totalDocs) ? (kSrv.conPdf || 0) : conPdf;
+            const crM = (kSrv && kSrv.totalDocs) ? (kSrv.creditoMonto || 0) : creditoMonto;
+            const crD = (kSrv && kSrv.totalDocs) ? (kSrv.creditoDocs || 0) : creditoDocs;
+            setTxt('kpiFacturasCcfTotalDocs', totD.toLocaleString('en-US'));
+            setTxt('kpiFacturasCcfTotalDetalle', `${tFac.toLocaleString('en-US')} FAC • ${tCcf.toLocaleString('en-US')} CCF`);
+            setTxt('kpiFacturasCcfMontoTotal', `$${mTot.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+            setTxt('kpiFacturasCcfConPdf', cPdf.toLocaleString('en-US'));
+            setTxt('kpiFacturasCcfPorcentajePdf', `${totD > 0 ? Math.round((cPdf / totD) * 100) : 0}%`);
+            setTxt('kpiFacturasCcfPorCobrarMonto', `$${crM.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+            setTxt('kpiFacturasCcfPorCobrarDocs', `${crD} al crédito`);
 
             const selectOrigen = document.getElementById('selectFiltroOrigenFacturaCcf');
             if (selectOrigen) {
@@ -17736,6 +17883,11 @@ Si ahorita estás cotizando alguna obra, ampliación o necesitas reabastecer hie
             const ymPrefix = `${calFacturasAnioActual}-${String(calFacturasMesActual + 1).padStart(2, '0')}`;
             const conteoPorDia = {};
             const montoPorDia = {};
+            if (window.kpisGlobalesServidor && window.kpisGlobalesServidor.conteoPorDia) {
+                Object.keys(window.kpisGlobalesServidor.conteoPorDia).forEach(f => {
+                    if (f.startsWith(ymPrefix)) conteoPorDia[f] = window.kpisGlobalesServidor.conteoPorDia[f];
+                });
+            }
             todos.forEach(d => {
                 const f = String(d.fecha || '').split('T')[0];
                 if (f.startsWith(ymPrefix)) {
@@ -17809,10 +17961,11 @@ Si ahorita estás cotizando alguna obra, ampliación o necesitas reabastecer hie
             renderCalendarioFacturas();
         }
 
-        function filtrarTablaFacturasCcf() {
+        function filtrarTablaFacturasCcf(desdeServidor = false) {
             const tbody = document.getElementById('tbodyTablaFacturasCcf');
             if (!tbody) return;
-            const todosDocs = obtenerTodasLasFacturasGlobales();
+            if (!desdeServidor && typeof dispararBusquedaFacturasServidor === 'function') dispararBusquedaFacturasServidor();
+            const todosDocs = (desdeServidor && Array.isArray(_ultimosResultadosServidorFacturas)) ? _ultimosResultadosServidorFacturas : obtenerTodasLasFacturasGlobales();
 
             const txt = (document.getElementById('inputBuscarTextoFacturasCcf')?.value || '').trim().toLowerCase();
             const fTipo = document.getElementById('selectFiltroTipoFacturaCcf')?.value || 'todos';
